@@ -1,6 +1,5 @@
 // ── Saturn ────────────────────────────────────────────────────────────────────
 (window.PLANET_DEFS || (window.PLANET_DEFS = {}))['saturn'] = {
-  texUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c7/Saturn_during_Equinox.jpg/1280px-Saturn_during_Equinox.jpg',
   features: [
     { key:'rings_detail', title:'光环结构 Ring System',     desc:'土星光环由数十亿颗水冰颗粒和少量岩屑组成，宽约28万km，厚度不足1km。由A至G共7个主环，环间有多个间隙（如卡西尼缝宽4,700km）。环粒直径从微米到房屋大小不等，轨道速度达17-75km/s。' },
     { key:'hexagon',      title:'北极六边形风暴 Hexagon',  desc:'土星北极特有的六边形气旋，每边长约13,800km，直径大于地球。围绕北极以与土星内部自转相同周期旋转。成因可能与深层大气中的罗斯比波和角速度差异有关，实验室流体实验已成功复现类似结构。' },
@@ -27,13 +26,5 @@
         ctx.fillStyle='rgba(255,200,100,0.2)'; ctx.fillRect(0,0,w,w);
       },
     }[key] || function(){})();
-  },
-  buildLayers(mesh, r, layers) {
-    const atmo = makeAtmosphereMesh(r, 0xeeddcc, { intensity: 0.4, power: 3, scale: 1.08 });
-    mesh.add(atmo); layers.push({ mesh: atmo, type: 'none', speed: 0 });
-    const haze = new THREE.Mesh(
-      new THREE.SphereGeometry(r*1.02,32,32),
-      new THREE.MeshBasicMaterial({color:0xeeddcc,transparent:true,opacity:0.15,fog:false,depthWrite:false}));
-    mesh.add(haze); layers.push({mesh:haze,type:'rotate',speed:0.0004});
   },
 };

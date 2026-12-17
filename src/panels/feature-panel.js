@@ -1,6 +1,13 @@
 // ── Left panel: planet feature cards ─────────────────────────────────────────
 const featurePanel = document.getElementById('feature-panel');
 const fpBody = document.getElementById('fp-body');
+const compactPanel = matchMedia('(max-width:1059px)');
+function positionFeatures() {
+  const container = compactPanel.matches ? document.getElementById('panel-scroll') : featurePanel;
+  container.appendChild(fpBody);
+}
+positionFeatures();
+compactPanel.addEventListener('change',positionFeatures);
 
 function openFeaturePanel(p) {
   const key = planetKey(p);
@@ -22,6 +29,7 @@ function openFeaturePanel(p) {
   });
 
   featurePanel.classList.add('open');
+  fpBody.scrollTop=0;
 }
 
 function closeFeaturePanel() { featurePanel.classList.remove('open'); }

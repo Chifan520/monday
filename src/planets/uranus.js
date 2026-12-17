@@ -1,6 +1,5 @@
 // ── Uranus ────────────────────────────────────────────────────────────────────
 (window.PLANET_DEFS || (window.PLANET_DEFS = {}))['uranus'] = {
-  texUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/69/Uranus_Voyager2_color_calibrated.png/1024px-Uranus_Voyager2_color_calibrated.png',
   features: [
     { key:'extreme_tilt', title:'极端自转轴倾斜 Axial Tilt', desc:'天王星自转轴相对公转平面倾斜达97.8°，几乎"侧躺"运行。极区会经历连续42年白昼、再42年黑夜。可能由早期一次巨大撞击所致，也导致其磁轴相对自转轴极度偏斜59°。' },
     { key:'rings_faint',  title:'暗淡光环 Faint Rings',       desc:'天王星拥有13条暗淡光环，主要由暗色物质组成，反射率极低（约2%）。最早于1977年通过掩星偶然发现。光环极窄（<10km）、间隔大，与土星宽阔明亮的光环形成鲜明对比。' },
@@ -32,13 +31,5 @@
         ctx.fillStyle='rgba(40,30,20,0.4)'; ctx.beginPath(); ctx.arc(38,24,5,0,Math.PI*2); ctx.fill();
       },
     }[key] || function(){})();
-  },
-  buildLayers(mesh, r, layers) {
-    const atmo = makeAtmosphereMesh(r, 0x88e8ee, { intensity: 0.5, power: 3, scale: 1.1 });
-    mesh.add(atmo); layers.push({ mesh: atmo, type: 'none', speed: 0 });
-    const haze = new THREE.Mesh(
-      new THREE.SphereGeometry(r*1.02,32,32),
-      new THREE.MeshBasicMaterial({color:0x88e8ee,transparent:true,opacity:0.16,fog:false,depthWrite:false}));
-    mesh.add(haze); layers.push({mesh:haze,type:'rotate',speed:-0.00035});
   },
 };

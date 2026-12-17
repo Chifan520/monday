@@ -1,230 +1,57 @@
 <!DOCTYPE html>
-<html lang="zh">
+<html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<title>Solar System 3D</title>
-<style>
-* { margin: 0; padding: 0; box-sizing: border-box; }
-body { background: #000005; overflow: hidden; font-family: 'Courier New', monospace; }
-
-#hud { position: fixed; top: 24px; left: 28px; z-index: 10; color: rgba(180,210,255,0.45); font-size: 11px; letter-spacing: 3px; pointer-events: none; line-height: 2; }
-#controls { position: fixed; bottom: 22px; left: 28px; z-index: 10; color: rgba(130,160,255,0.3); font-size: 10px; letter-spacing: 1px; pointer-events: none; line-height: 2; }
-
-/* hover cursor hint — matches right panel palette */
-#hint {
-  position: fixed; padding: 6px 12px;
-  background: linear-gradient(160deg, rgba(0,12,30,0.82), rgba(0,6,20,0.88));
-  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(0,200,180,0.18); border-top: 1px solid rgba(0,220,200,0.32);
-  border-radius: 4px; color: rgba(0,210,185,0.85);
-  font-size: 10px; letter-spacing: 2px;
-  pointer-events: none; display: none; z-index: 20; white-space: nowrap;
-  box-shadow: 0 4px 20px rgba(0,0,0,0.5);
-}
-
-/* ── right panel · spacecraft HUD ── */
-#panel {
-  position: fixed;
-  top: 16px; right: -380px;
-  width: 320px; max-height: calc(100vh - 32px); border-radius: 6px;
-  background: linear-gradient(170deg, rgba(0,12,30,0.42) 0%, rgba(0,6,20,0.52) 100%);
-  backdrop-filter: blur(24px) saturate(1.2);
-  -webkit-backdrop-filter: blur(24px) saturate(1.2);
-  border: 1px solid rgba(0,200,180,0.08);
-  border-top: 1px solid rgba(0,220,200,0.18);
-  box-shadow: 0 8px 40px rgba(0,0,0,0.4), inset 0 0 60px rgba(0,20,40,0.15);
-  z-index: 30; transition: right 0.42s cubic-bezier(0.16,1,0.3,1);
-  display: flex; flex-direction: column; overflow: hidden;
-}
-#panel.open { right: 16px; }
-
-/* corner notch top-left */
-#panel::before {
-  content: ''; position: absolute; top: -1px; left: -1px;
-  width: 14px; height: 14px;
-  border-top: 2px solid rgba(0,230,210,0.7);
-  border-left: 2px solid rgba(0,230,210,0.7);
-  border-radius: 5px 0 0 0; pointer-events: none;
-}
-/* scanlines */
-#panel::after {
-  content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: 6px;
-  background: repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(0,30,50,0.07) 3px, rgba(0,30,50,0.07) 4px);
-}
-
-/* topbar */
-#panel-topbar {
-  flex-shrink: 0; display: flex; align-items: center; justify-content: space-between;
-  padding: 9px 14px 8px;
-  border-bottom: 1px solid rgba(0,180,160,0.14);
-  background: rgba(0,20,40,0.25);
-}
-#panel-system-id {
-  font-size: 8px; letter-spacing: 3px; color: rgba(0,200,180,0.4);
-  text-transform: uppercase;
-}
-/* blinking status dot */
-#panel-system-id::before {
-  content: '◉ '; color: rgba(0,255,180,0.6);
-  animation: blink 2.4s step-end infinite;
-}
-@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
-
-#panel-close {
-  width: 22px; height: 22px; cursor: pointer; flex-shrink: 0;
-  color: rgba(0,200,180,0.45); font-size: 10px;
-  line-height: 22px; text-align: center; letter-spacing: 0;
-  border: 1px solid rgba(0,180,160,0.2); border-radius: 3px;
-  transition: all 0.18s;
-}
-#panel-close:hover { color: rgba(0,255,210,0.9); border-color: rgba(0,220,195,0.6); background: rgba(0,160,140,0.12); }
-
-#panel-body { padding: 18px 18px 22px; overflow-y: auto; flex: 1; }
-#panel-body::-webkit-scrollbar { width: 2px; }
-#panel-body::-webkit-scrollbar-thumb { background: rgba(0,180,160,0.2); border-radius: 1px; }
-
-/* header */
-.p-header { margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid rgba(0,180,160,0.12); }
-.p-name-row { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-.p-name {
-  font-size: 24px; letter-spacing: 5px; font-weight: normal;
-  color: rgba(210,240,255,0.92);
-  text-shadow: 0 0 24px rgba(0,180,220,0.25);
-}
-.p-subtitle-link {
-  font-size: 11px; letter-spacing: 2px; font-weight: normal;
-  color: rgba(0,200,180,0.45);
-  cursor: pointer; transition: all 0.2s;
-  border: 1px solid rgba(0,180,160,0.18); border-radius: 3px;
-  padding: 2px 8px;
-}
-.p-subtitle-link:hover {
-  color: rgba(0,255,210,0.9);
-  border-color: rgba(0,220,195,0.6);
-  background: rgba(0,160,140,0.12);
-  text-shadow: 0 0 8px rgba(0,200,180,0.3);
-}
-.p-en { font-size: 9px; letter-spacing: 4px; color: rgba(0,200,180,0.4); margin-top: 4px; }
-.p-tagline { font-size: 11px; color: rgba(130,190,210,0.6); margin-top: 10px; line-height: 1.75; }
-
-/* sections */
-.p-section { margin-bottom: 16px; }
-.p-section-title {
-  font-size: 8px; letter-spacing: 3px; text-transform: uppercase;
-  color: rgba(0,200,180,0.5); margin-bottom: 8px;
-  padding-bottom: 5px; border-bottom: 1px solid rgba(0,180,160,0.1);
-  display: flex; align-items: center; gap: 7px;
-}
-.p-section-title::before {
-  content: ''; width: 3px; height: 3px; background: rgba(0,220,195,0.7);
-  border-radius: 1px; flex-shrink: 0;
-}
-.p-section p { font-size: 11px; color: rgba(150,205,225,0.62); line-height: 1.88; }
-
-/* stats grid */
-.p-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.p-stat {
-  background: rgba(0,30,50,0.45);
-  border: 1px solid rgba(0,160,145,0.16);
-  border-top: 1px solid rgba(0,200,180,0.22);
-  border-radius: 3px; padding: 8px 10px;
-}
-.p-stat-label { font-size: 8px; letter-spacing: 2px; text-transform: uppercase; color: rgba(0,190,170,0.38); margin-bottom: 4px; }
-.p-stat-value { font-size: 11px; color: rgba(180,230,255,0.82); letter-spacing: 0.5px; }
-
-/* ── left feature panel ── */
-#feature-panel {
-  position: fixed;
-  top: 92px; left: -340px;
-  width: 260px; border-radius: 6px;
-  background: linear-gradient(170deg, rgba(0,12,30,0.42) 0%, rgba(0,6,20,0.52) 100%);
-  backdrop-filter: blur(24px) saturate(1.2);
-  -webkit-backdrop-filter: blur(24px) saturate(1.2);
-  border: 1px solid rgba(0,200,180,0.08);
-  border-top: 1px solid rgba(0,220,200,0.18);
-  box-shadow: 0 8px 40px rgba(0,0,0,0.4), inset 0 0 60px rgba(0,20,40,0.15);
-  z-index: 30; transition: left 0.42s cubic-bezier(0.16,1,0.3,1);
-  display: flex; flex-direction: column; overflow: hidden;
-  height: auto; max-height: calc(100vh - 32px);
-}
-#feature-panel.open { left: 16px; }
-
-#feature-panel::after {
-  content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: 6px;
-  background: repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(0,30,50,0.07) 3px, rgba(0,30,50,0.07) 4px);
-}
-
-#fp-topbar {
-  flex-shrink: 0; display: flex; align-items: center;
-  padding: 9px 12px 8px;
-  border-bottom: 1px solid rgba(0,180,160,0.14);
-  background: rgba(0,20,40,0.25);
-}
-#fp-system-id {
-  font-size: 8px; letter-spacing: 3px; color: rgba(0,200,180,0.4);
-  text-transform: uppercase;
-}
-#fp-system-id::before {
-  content: '◉ '; color: rgba(0,255,180,0.6);
-  animation: blink 2.4s step-end infinite;
-}
-
-#fp-body { padding: 14px 14px 18px; overflow-y: auto; flex: 1; }
-#fp-body::-webkit-scrollbar { width: 2px; }
-#fp-body::-webkit-scrollbar-thumb { background: rgba(0,180,160,0.2); border-radius: 1px; }
-
-/* feature card */
-.fp-feature { margin-bottom: 14px; }
-.fp-feature-header {
-  display: flex; align-items: center; gap: 8px; margin-bottom: 6px;
-}
-.fp-feature-canvas {
-  width: 48px; height: 48px; border-radius: 3px;
-  border: 1px solid rgba(0,180,160,0.2);
-  flex-shrink: 0;
-}
-.fp-feature-title {
-  font-size: 11px; color: rgba(200,230,240,0.85); letter-spacing: 1px;
-}
-.fp-feature-desc {
-  font-size: 10px; color: rgba(140,200,215,0.55); line-height: 1.7;
-  letter-spacing: 0.3px; margin-top: 4px;
-}
-</style>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>太阳系 · Solar System</title>
+<link rel="stylesheet" href="src/solar.css">
 </head>
 <body>
-<div id="hud">☀ &nbsp;SOLAR SYSTEM &nbsp;·&nbsp; 3D<br><span id="fps">—</span> FPS</div>
-<div id="hint"></div>
-<div id="controls">拖拽旋转 &nbsp;·&nbsp; 滚轮缩放 &nbsp;·&nbsp; 点击行星查看详情 &nbsp;·&nbsp; 双击行星放大 &nbsp;·&nbsp; 双击空白返回</div>
-
-<!-- label canvas on top -->
-<canvas id="labels" style="position:fixed;top:0;left:0;pointer-events:none;z-index:5;"></canvas>
-
-<!-- detail panel right -->
-<div id="panel">
-  <div id="panel-topbar">
-    <span id="panel-system-id">SYS · PLANET-DB · v2.4</span>
-    <div id="panel-close">✕</div>
+<canvas id="labels"></canvas>
+<header>
+  <div class="brand">
+    <svg width="44" height="44" viewBox="0 0 44 44" fill="none" aria-hidden="true">
+      <circle cx="22" cy="22" r="6.6" fill="#ffcc86"/>
+      <g stroke="currentColor" transform="rotate(-31 22 22)">
+        <ellipse cx="22" cy="22" rx="15" ry="9"/>
+        <ellipse cx="22" cy="22" rx="23" ry="14" opacity=".46"/>
+        <circle cx="39" cy="12.5" r="2.5" fill="currentColor"/>
+      </g>
+    </svg>
+    <div><h1>太阳系</h1><span>SOLAR SYSTEM</span></div>
   </div>
-  <div id="panel-body"></div>
-</div>
-
-<!-- feature panel left (visible only when zoomed) -->
-<div id="feature-panel">
-  <div id="fp-topbar">
-    <span id="fp-system-id">FEATURES · ANALYSIS</span>
+  <div class="actions">
+    <span class="fps"><b id="fps">—</b> FPS</span>
+    <button id="play" title="暂停运行" aria-label="暂停运行" aria-pressed="false">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+        <path class="pause" d="M3 2h3v12H3zM10 2h3v12h-3z"/><path class="resume" d="M3 1l12 7-12 7z"/>
+      </svg>
+    </button>
+    <button id="reset" title="恢复全景">
+      <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 8a7 7 0 1 1 0 5M3 3v5h5"/>
+      </svg>
+      <span class="home">重置视角</span><span class="back">返回全景</span>
+    </button>
   </div>
+</header>
+<div id="notice" role="status">正在载入星图</div>
+<aside id="panel" aria-label="天体档案">
+  <div class="bar"><span>天体档案</span><button id="panel-close" aria-label="关闭详情">×</button></div>
+  <div id="panel-scroll"><div id="panel-body"></div></div>
+</aside>
+<aside id="feature-panel" aria-label="天体特征">
+  <div class="bar"><span>特征图鉴</span></div>
   <div id="fp-body"></div>
-</div>
-
+</aside>
+<footer>
+  <nav id="bodies" aria-label="选择天体进入近景"></nav>
+  <div id="controls"><span class="home">拖动旋转　·　滚轮缩放　·　单击查看资料　·　双击进入近景</span>
+    <span class="back">拖动环视　·　双击空白或按 Esc 返回</span></div>
+</footer>
 <script src="libs/three.min.js"></script>
-<script src="libs/postprocessing/CopyShader.js"></script>
-<script src="libs/postprocessing/LuminosityHighPassShader.js"></script>
-<script src="libs/postprocessing/EffectComposer.js"></script>
-<script src="libs/postprocessing/MaskPass.js"></script>
-<script src="libs/postprocessing/ShaderPass.js"></script>
-<script src="libs/postprocessing/RenderPass.js"></script>
-<script src="libs/postprocessing/UnrealBloomPass.js"></script>
+<script src="libs/GLTFLoader.js"></script>
+<script src="src/core/assets.js"></script>
 <script src="src/core/textures.js"></script>
 <script src="src/core/data.js"></script>
 <script src="src/panels/panel.js"></script>

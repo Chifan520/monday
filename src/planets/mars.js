@@ -1,6 +1,5 @@
 // ── Mars ──────────────────────────────────────────────────────────────────────
 (window.PLANET_DEFS || (window.PLANET_DEFS = {}))['mars'] = {
-  texUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/78/Mars_Valles_Marineris.jpeg/1280px-Mars_Valles_Marineris.jpeg',
   features: [
     { key:'olympus',   title:'奥林匹斯山 Olympus Mons',     desc:'太阳系最高火山，峰顶高于基准面21,229m，约为珠穆朗玛峰的2.4倍。底部直径约600km，面积相当于法国。为盾形火山，因火星无板块运动，同一火山可长期堆积，寿命逾数十亿年。' },
     { key:'valles',    title:'水手号峡谷 Valles Marineris',  desc:'太阳系最大峡谷系统，长约4,000km（相当于北京到拉萨的往返），宽达200km，最深7km。由地壳拉伸和塌陷形成，非流水侵蚀。峡谷壁暴露数层古老岩层，记录火星地质史。' },
@@ -30,18 +29,5 @@
         ctx.fillStyle='rgba(240,240,230,0.9)'; ctx.beginPath(); ctx.ellipse(w/2,10,20,8,0,0,Math.PI*2); ctx.fill();
       },
     }[key] || function(){})();
-  },
-  buildLayers(mesh, r, layers) {
-    const atmo = makeAtmosphereMesh(r, 0xcc8855, { intensity: 0.5, power: 3.5, scale: 1.12 });
-    mesh.add(atmo); layers.push({ mesh: atmo, type: 'none', speed: 0 });
-    const dust = new THREE.Mesh(
-      new THREE.SphereGeometry(r*1.02,36,36),
-      new THREE.MeshBasicMaterial({color:0xcc8855,transparent:true,opacity:0.18,fog:false,depthWrite:false}));
-    mesh.add(dust); layers.push({mesh:dust,type:'rotate',speed:0.0008});
-    const ice = new THREE.Mesh(
-      new THREE.SphereGeometry(r*0.18,16,16,0,Math.PI*2,0,Math.PI*0.45),
-      new THREE.MeshBasicMaterial({color:0xeeeedd,transparent:true,opacity:0.55,fog:false,depthWrite:false}));
-    ice.position.y = r*1.01; mesh.add(ice);
-    layers.push({mesh:ice,type:'none',speed:0});
   },
 };

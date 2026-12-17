@@ -1,339 +1,158 @@
-// ── Shared texture & noise utilities ─────────────────────────────────────────
-// Loaded FIRST (before data.js / planets / zoom / overview) so every module
-// can rely on these globals regardless of script order.
-
-// ── Texture generator (canvas-based, no external images) ─────────────────────
-function makeTexture(fn, size) {
-  const c = document.createElement('canvas'); c.width = c.height = size || 256;
-  fn(c.getContext('2d'), c.width);
-  return new THREE.CanvasTexture(c);
-}
-
-function noiseTexture(baseHex, bands) {
-  return makeTexture((ctx, S) => {
-    const base = new THREE.Color(baseHex);
-    ctx.fillStyle = `rgb(${~~(base.r*255)},${~~(base.g*255)},${~~(base.b*255)})`;
-    ctx.fillRect(0, 0, S, S);
-    bands.forEach(([col, alpha, cnt]) => {
-      for (let i = 0; i < cnt; i++) {
-        const y = Math.random() * S, h = Math.random() * 12 + 2;
-        ctx.fillStyle = `rgba(${col},${alpha})`;
-        ctx.fillRect(0, y, S, h);
-      }
-    });
-    for (let i = 0; i < 3000; i++) {
-      const x = Math.random()*S, y = Math.random()*S;
-      ctx.fillStyle = `rgba(255,255,255,${Math.random()*0.06})`;
-      ctx.fillRect(x, y, 1, 1);
+// The GLBs supply meshes, UVs and PBR maps. The same day/night shader runs on both LODs.
+// Albedo and city-light samples are intentionally combined in display space for the exhibit.
+const SolarMaterials = (() => {
+  const vertex = `
+    varying vec2 vUv;
+    varying vec3 vN, vEye, vLight, vOffset;
+    uniform float portrait;
+    void main() {
+      vec4 pos = modelViewMatrix * vec4(position, 1.);
+      vN = normalMatrix * normal;
+      vEye = -pos.xyz;
+      vUv = uv;
+      vOffset = mat3(modelViewMatrix) * position / length(modelViewMatrix[0].xyz);
+      vec3 sun = -(mat3(viewMatrix) * modelMatrix[3].xyz);
+      vec3 studio = normalize(vec3(-.84,.44,.52));
+      vLight = mix(sun / max(.001,length(sun)),studio,portrait);
+      gl_Position = projectionMatrix * pos;
     }
-  });
-}
+  `;
+  const header = `
+    varying vec2 vUv;
+    varying vec3 vN, vEye, vLight, vOffset;
+    uniform sampler2D albedo;
+    uniform vec3 air;
+    uniform float time;
+  `;
+  const globe = header + `
+    #ifdef EARTH
+      uniform sampler2D cities, terrain, roughness;
+    #endif
+    void main() {
+      vec3 n = normalize(vN);
+      vec3 l = normalize(vLight);
+      vec3 v = normalize(vEye);
+      vec3 tex = texture2D(albedo,vUv).rgb;
+      #ifdef EARTH
+        l = normalize(vec3(l.xy,l.z*.49));
+        vec3 slope = texture2D(terrain,vUv).rgb*2.-1.;
+        vec3 right = normalize(cross(dFdy(vEye),n)*dFdx(vUv.x) + cross(n,dFdx(vEye))*dFdy(vUv.x));
+        n = normalize(n + (right*slope.x + cross(n,right)*slope.y)*.32);
+      #endif
+      float mu = dot(n,l);
+      float day = smoothstep(-.085,.15,mu);
+      float rim = pow(1.-clamp(dot(v,n),0.,1.),3.);
+      float sun = .145 + day*(.15+.72*sqrt(max(0.,mu)));
+      vec3 color = tex * sun * vec3(1.,.989,.976);
+      #ifdef EARTH
+        float water = smoothstep(.1,.8,1.-texture2D(roughness,vUv).g) * smoothstep(.0,.22,tex.b-tex.r);
+        float spec = pow(max(0.,dot(reflect(-l,n),v)),45.);
+        color += vec3(.25,.34,.39)*spec*water*day;
+        vec3 night = texture2D(cities,vUv).rgb;
+        color += (1.-day)*night*vec3(1.65,1.38,1.08);
+      #endif
+      color += air * (rim*.52 + .035) * (.18 + day);
+      color += vec3(.012,.019,.04)*(1.-day);
+      gl_FragColor = vec4(color,1.);
+    }`;
+  const sun = header + `
+    void main() {
+      vec3 c = texture2D(albedo,vUv).rgb;
+      float detail = texture2D(albedo, vUv*vec2(3.,2.) + vec2(.003*time,0.)).g;
+      float x = clamp(c.g*1.20 + .39*detail - .27,0.,1.);
+      float limb = clamp(dot(normalize(vEye),normalize(vN)),0.,1.);
+      vec3 hot = mix(vec3(.96,.20,.015),vec3(1.,.96,.64),x);
+      gl_FragColor = vec4(hot * (.8+.2*sqrt(limb)) + vec3(.15,.19,.055)*pow(1.-limb,5.),1.);
+    }`;
+  const rings = header + `
+    void main() {
+      vec4 t = texture2D(albedo,vUv);
+      vec3 l = normalize(vLight);
+      float along = max(0.,-dot(vOffset,l));
+      float light = smoothstep(.91,1.04,length(vOffset+along*l));
+      vec3 dust = pow(t.rgb, vec3(.69))*vec3(1.29,1.17,.96);
+      gl_FragColor = vec4(dust * (.13+.87*light),min(1.,t.a*1.15));
+    }`;
+  const clouds = header + `
+    void main() {
+      vec4 t = texture2D(albedo,vUv);
+      float day = smoothstep(-.12,.4,dot(normalize(vN),normalize(vLight)));
+      gl_FragColor = vec4(vec3(.95,.97,1.)*(.07+.93*day), .87*t.a);
+    }`;
+  const atmosphere = header + `
+    void main() {
+      float fresnel = 1. - abs(dot(normalize(vN),normalize(vEye)));
+      float bright = smoothstep(-.45,.46,dot(normalize(vN),normalize(vLight)));
+      gl_FragColor=vec4(air, (.09+.91*bright)*(.58-.58*pow(fresnel,3.)));
+    }`;
+  const tint = {earth:0x459cff, venus:0xe4ab55, mars:0xbe7142, jupiter:0xab8252,
+    saturn:0xdcb779, uranus:0x58c6c7, neptune:0x4c85f7};
+  const time = {value:0};
 
-// ── Procedural noise helpers ──────────────────────────────────────────────────
-function vnoise(x, y, seed = 0) {
-  const ix = Math.floor(x), iy = Math.floor(y);
-  const fx = x - ix, fy = y - iy;
-  const fade = t => t * t * (3 - 2 * t);
-  const hash = (a, b) => Math.sin(a * 127.1 + b * 311.7 + seed * 74.3) * 43758.5453 % 1;
-  const lerp = (a, b, t) => a + (b - a) * fade(t);
-  return lerp(
-    lerp(hash(ix, iy),   hash(ix+1, iy),   fx),
-    lerp(hash(ix, iy+1), hash(ix+1, iy+1), fx),
-    fy
-  );
-}
-
-// Fractal Brownian Motion — stack octaves of vnoise
-function fbm(x, y, seed, oct = 5) {
-  let v = 0, amp = 0.5, freq = 1, max = 0;
-  for (let i = 0; i < oct; i++) {
-    v   += vnoise(x * freq, y * freq, seed + i) * amp;
-    max += amp; freq *= 2.1; amp *= 0.5;
+  function model(key, meshes, high) {
+    const suffix = high ? '' : '_low';
+    const body = meshes[key+suffix];
+    const group = new THREE.Group();
+    const portrait = {value:0};
+    const air = {value:new THREE.Color(tint[key] || 0)};
+    function shade(mesh, fragment, options) {
+      const base = mesh.material;
+      const uniforms = {portrait, time, air, albedo:{value:base.map}};
+      const earth = fragment === globe && key === 'earth' && high;
+      if (earth) {
+        uniforms.cities = {value:base.emissiveMap};
+        uniforms.terrain = {value:base.normalMap};
+        uniforms.roughness = {value:base.roughnessMap};
+      }
+      mesh.material = new THREE.ShaderMaterial({
+        uniforms, vertexShader:vertex, fragmentShader:fragment,
+        defines:earth ? {EARTH:1} : {}, extensions:{derivatives:earth}, ...options
+      });
+      base.dispose();
+      group.add(mesh);
+    }
+    shade(body, key==='sun' ? sun : globe);
+    group.userData = {body, portrait};
+    const translucent = {transparent:true, depthWrite:false};
+    if (key==='saturn') {
+      shade(meshes['rings'+suffix], rings, {...translucent,side:THREE.DoubleSide});
+    }
+    if (high && key==='earth') {
+      shade(meshes.clouds, clouds, translucent);
+      group.userData.clouds = meshes.clouds;
+    }
+    if (high && key==='sun') {
+      const arcs = meshes.prominences;
+      arcs.material.dispose();
+      arcs.material = new THREE.MeshBasicMaterial({...translucent, opacity:.43, color:0xff7b2a,
+        blending:THREE.AdditiveBlending});
+      group.add(arcs);
+      group.userData.arcs = arcs;
+    }
+    if (high && tint[key]) {
+      const shell = new THREE.Mesh(body.geometry, new THREE.ShaderMaterial({
+        uniforms:{air,portrait}, vertexShader:vertex, fragmentShader:atmosphere, ...translucent,
+        side:THREE.BackSide, blending:THREE.AdditiveBlending
+      }));
+      shell.scale.setScalar(key==='earth' ? 1.026 : 1.014);
+      shell.renderOrder=2;
+      group.add(shell);
+    }
+    return group;
   }
-  return v / max;
-}
 
-// ── Glow sprite helper ────────────────────────────────────────────────────────
-// Builds a radial-gradient canvas texture: bright centre → fully transparent edge.
-function makeGlowSprite(r, g, b, size) {
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const ctx = c.getContext('2d');
-  const grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-  grad.addColorStop(0,   `rgba(${r},${g},${b},1)`);
-  grad.addColorStop(0.2, `rgba(${r},${g},${b},0.6)`);
-  grad.addColorStop(0.5, `rgba(${r},${g},${b},0.12)`);
-  grad.addColorStop(1,   `rgba(${r},${g},${b},0)`);
-  ctx.fillStyle = grad; ctx.fillRect(0, 0, 128, 128);
-  const tex = new THREE.CanvasTexture(c);
-  const mat = new THREE.SpriteMaterial({
-    map: tex, transparent: true, depthWrite: false,
-    blending: THREE.AdditiveBlending
-  });
-  const sprite = new THREE.Sprite(mat);
-  sprite.scale.setScalar(size);
-  return sprite;
-}
-
-// ── Cloud texture for Earth (shared, generated once) ─────────────────────────
-function makeCloudTex(size) {
-  const c = document.createElement('canvas'); c.width = c.height = size || 512;
-  const ctx = c.getContext('2d');
-  const img = ctx.createImageData(c.width, c.width);
-  for (let y = 0; y < c.width; y++) for (let x = 0; x < c.width; x++) {
-    const n = fbm(x / c.width * 6, y / c.width * 6, 99, 4);
-    const a = n > 0.5 ? (n - 0.5) * 3 : 0;
-    const i4 = (y * c.width + x) * 4;
-    img.data[i4]=255; img.data[i4+1]=255; img.data[i4+2]=255; img.data[i4+3]=Math.min(255, a*255);
+  // Local additive scattering replaces a full-screen, multi-pass blur.
+  function corona() {
+    const c = document.createElement('canvas');
+    c.width=c.height=512;
+    const ctx=c.getContext('2d');
+    const g=ctx.createRadialGradient(256,256,0,256,256,256);
+    for (const [r,color] of [[0,'#ffe899'],[.19,'#ffcf69'],[.205,'#ffac3aa0'],
+      [.235,'#ff94194d'],[.33,'#ff72132a'],[.54,'#ed461417'],[1,'#ff580000']]) g.addColorStop(r,color);
+    ctx.fillStyle=g;
+    ctx.fillRect(0,0,512,512);
+    return new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),
+      transparent:true, depthWrite:false, blending:THREE.AdditiveBlending}));
   }
-  ctx.putImageData(img, 0, 0);
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  return tex;
-}
-const dynamicCloudTex = makeCloudTex(512);
-
-// ── Fresnel atmosphere rim ────────────────────────────────────────────────────
-// ShaderMaterial glowing at the silhouette (transparent centre) — applied to a
-// sphere slightly larger than the planet to fake atmospheric scattering.
-function makeFresnelMaterial(color, opts) {
-  opts = opts || {};
-  const intensity = opts.intensity != null ? opts.intensity : 0.9;
-  const power     = opts.power     != null ? opts.power     : 3.0;
-  return new THREE.ShaderMaterial({
-    uniforms: {
-      uColor:     { value: new THREE.Color(color) },
-      uIntensity: { value: intensity },
-      uPower:     { value: power },
-    },
-    vertexShader: `
-      varying vec3 vNormal;
-      varying vec3 vView;
-      void main() {
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        vNormal = normalize(normalMatrix * normal);
-        vView = normalize(-mv.xyz);
-        gl_Position = projectionMatrix * mv;
-      }
-    `,
-    fragmentShader: `
-      uniform vec3 uColor;
-      uniform float uIntensity;
-      uniform float uPower;
-      varying vec3 vNormal;
-      varying vec3 vView;
-      void main() {
-        float rim = pow(1.0 - abs(dot(vView, vNormal)), uPower);
-        gl_FragColor = vec4(uColor, rim * uIntensity);
-      }
-    `,
-    transparent: true,
-    depthWrite: false,
-    side: THREE.FrontSide,
-    blending: THREE.AdditiveBlending,
-  });
-}
-
-// Convenience: sphere slightly larger than the planet, pre-wired with fresnel.
-function makeAtmosphereMesh(r, color, opts) {
-  opts = opts || {};
-  const scale = opts.scale != null ? opts.scale : 1.14;
-  const mesh = new THREE.Mesh(
-    new THREE.SphereGeometry(r * scale, 48, 48),
-    makeFresnelMaterial(color, opts)
-  );
-  mesh.renderOrder = 1;
-  return mesh;
-}
-
-// ── Procedural planet textures (overview mode) ────────────────────────────────
-const textures = {
-  // ── Sun: convection cells + sunspots + limb darkening ──────────────────────
-  sun: makeTexture((ctx, S) => {
-    const img = ctx.createImageData(S, S);
-    const d = img.data;
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      const nx = x / S * 6, ny = y / S * 6;
-      const n1 = fbm(nx, ny, 0, 6);
-      const n2 = fbm(nx + 3.1, ny + 1.7, 42, 4);
-      const cell = Math.abs(Math.sin((n1 - n2) * Math.PI * 4));
-      const dx = (x/S - 0.5) * 2, dy = (y/S - 0.5) * 2;
-      const dist = Math.sqrt(dx*dx + dy*dy);
-      const limb = 1 - dist * dist * 0.6;
-      const heat = (cell * 0.7 + n1 * 0.3) * limb;
-      const r = Math.min(255, 180 + heat * 75);
-      const g = Math.min(255, heat * heat * 180);
-      const b = Math.min(60,  heat * 30);
-      const i4 = (y * S + x) * 4;
-      d[i4]   = r; d[i4+1] = g; d[i4+2] = b; d[i4+3] = 255;
-    }
-    ctx.putImageData(img, 0, 0);
-    for (let s = 0; s < 8; s++) {
-      const sx = S * (0.2 + Math.random() * 0.6), sy = S * (0.2 + Math.random() * 0.6);
-      const r  = 3 + Math.random() * 8;
-      const g  = ctx.createRadialGradient(sx, sy, 0, sx, sy, r);
-      g.addColorStop(0,   'rgba(20,5,0,0.9)');
-      g.addColorStop(0.5, 'rgba(80,20,0,0.6)');
-      g.addColorStop(1,   'rgba(0,0,0,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI*2); ctx.fill();
-    }
-  }, 1024),
-
-  // ── Mercury: cratered grey rock ────────────────────────────────────────────
-  mercury: makeTexture((ctx, S) => {
-    const img = ctx.createImageData(S, S);
-    const d = img.data;
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      const n = fbm(x/S*5, y/S*5, 10);
-      const v = Math.round(90 + n * 80);
-      const i4 = (y * S + x) * 4;
-      d[i4] = v + 10; d[i4+1] = v; d[i4+2] = v - 8; d[i4+3] = 255;
-    }
-    ctx.putImageData(img, 0, 0);
-    for (let c = 0; c < 40; c++) {
-      const cx = Math.random()*S, cy = Math.random()*S, r = 2 + Math.random()*14;
-      const g = ctx.createRadialGradient(cx,cy,0,cx,cy,r);
-      g.addColorStop(0,   'rgba(40,35,30,0.7)');
-      g.addColorStop(0.7, 'rgba(80,75,65,0.3)');
-      g.addColorStop(1,   'rgba(160,155,140,0.4)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.fill();
-    }
-  }, 512),
-
-  // ── Venus: thick swirling sulphur cloud bands ──────────────────────────────
-  venus: makeTexture((ctx, S) => {
-    const img = ctx.createImageData(S, S);
-    const d = img.data;
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      const ny = y / S;
-      const warp = fbm(x/S*3, ny*3, 20) * 0.3;
-      const band = Math.sin((ny + warp) * Math.PI * 8) * 0.5 + 0.5;
-      const n = fbm(x/S*4, ny*4, 21);
-      const v = band * 0.6 + n * 0.4;
-      const i4 = (y * S + x) * 4;
-      d[i4]   = Math.min(255, 180 + v * 60);
-      d[i4+1] = Math.min(255, 130 + v * 50);
-      d[i4+2] = Math.min(255, 30  + v * 20);
-      d[i4+3] = 255;
-    }
-    ctx.putImageData(img, 0, 0);
-  }, 512),
-
-  // ── Earth: oceans + continents + clouds ────────────────────────────────────
-  earth: makeTexture((ctx, S) => {
-    const img = ctx.createImageData(S, S);
-    const d = img.data;
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      const n = fbm(x/S*4, y/S*4, 30, 6);
-      const pole = Math.abs(y/S - 0.5) * 2;
-      const i4 = (y * S + x) * 4;
-      if (n > 0.52) {
-        const h = (n - 0.52) * 10;
-        if (pole > 0.82) { d[i4]=220;d[i4+1]=235;d[i4+2]=255; }
-        else if (h < 0.2) { d[i4]=210;d[i4+1]=190;d[i4+2]=130; }
-        else { d[i4]=30+h*40;d[i4+1]=90+h*30;d[i4+2]=20; }
-      } else {
-        const deep = 1 - n / 0.52;
-        d[i4]=10;d[i4+1]=40+deep*40;d[i4+2]=100+deep*60;
-      }
-      d[i4+3] = 255;
-    }
-    ctx.putImageData(img, 0, 0);
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      const c = fbm(x/S*5+10, y/S*5, 99, 4);
-      if (c > 0.58) {
-        const a = (c - 0.58) * 5 * 0.7;
-        ctx.fillStyle = `rgba(255,255,255,${a})`;
-        ctx.fillRect(x, y, 1, 1);
-      }
-    }
-  }, 1024),
-
-  // ── Mars: rusty dunes + polar ice ─────────────────────────────────────────
-  mars: makeTexture((ctx, S) => {
-    const img = ctx.createImageData(S, S);
-    const d = img.data;
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      const n  = fbm(x/S*5, y/S*5, 40, 6);
-      const n2 = fbm(x/S*12, y/S*12, 41, 3);
-      const pole = Math.abs(y/S - 0.5) * 2;
-      const i4 = (y * S + x) * 4;
-      if (pole > 0.88) { d[i4]=230;d[i4+1]=220;d[i4+2]=210;d[i4+3]=255; continue; }
-      const v = n * 0.7 + n2 * 0.3;
-      d[i4]   = Math.min(255, 160 + v * 60);
-      d[i4+1] = Math.min(255, 60  + v * 40);
-      d[i4+2] = Math.min(255, 20  + v * 15);
-      d[i4+3] = 255;
-    }
-    ctx.putImageData(img, 0, 0);
-    ctx.strokeStyle='rgba(80,30,10,0.5)'; ctx.lineWidth=3;
-    ctx.beginPath(); ctx.moveTo(S*0.2,S*0.48); ctx.bezierCurveTo(S*0.4,S*0.45,S*0.6,S*0.52,S*0.8,S*0.49); ctx.stroke();
-  }, 1024),
-
-  // ── Jupiter: turbulent banded atmosphere + GRS ────────────────────────────
-  jupiter: makeTexture((ctx, S) => {
-    const img = ctx.createImageData(S, S);
-    const d = img.data;
-    const bandCols = [[200,150,100],[180,120,70],[220,180,130],[160,100,60],[230,200,150],[140,80,50]];
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      const ny = y / S;
-      const warp = fbm(x/S*2, ny*2, 50) * 0.08;
-      const bi = Math.floor(((ny + warp) * 12) % bandCols.length);
-      const [br,bg,bb] = bandCols[((bi % bandCols.length) + bandCols.length) % bandCols.length];
-      const n = fbm(x/S*8, ny*8, 51, 3) * 30;
-      const i4 = (y * S + x) * 4;
-      d[i4]=br+n;d[i4+1]=bg+n*0.7;d[i4+2]=bb+n*0.4;d[i4+3]=255;
-    }
-    ctx.putImageData(img, 0, 0);
-    const gx = S*0.35, gy = S*0.52, gr = S*0.09;
-    for (let r = gr; r > 0; r -= 0.5) {
-      const t = r / gr;
-      ctx.strokeStyle = `rgba(${160+t*40},${40+t*20},${20},${0.15})`;
-      ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.ellipse(gx, gy, r*1.7, r, 0, 0, Math.PI*2); ctx.stroke();
-    }
-    ctx.fillStyle='rgba(180,55,35,0.5)';
-    ctx.beginPath(); ctx.ellipse(gx, gy, gr*1.4, gr*0.7, 0, 0, Math.PI*2); ctx.fill();
-  }, 1024),
-
-  // ── Saturn: subtle pale bands ─────────────────────────────────────────────
-  saturn: makeTexture((ctx, S) => {
-    const img = ctx.createImageData(S, S);
-    const d = img.data;
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      const ny = y / S;
-      const warp = fbm(x/S*2, ny*2, 60) * 0.05;
-      const band = Math.sin((ny + warp) * Math.PI * 14) * 0.5 + 0.5;
-      const n = fbm(x/S*5, ny*5, 61) * 0.3;
-      const v = band * 0.5 + n + 0.3;
-      const i4 = (y * S + x) * 4;
-      d[i4]=Math.min(255,180+v*50);d[i4+1]=Math.min(255,155+v*40);d[i4+2]=Math.min(255,90+v*20);d[i4+3]=255;
-    }
-    ctx.putImageData(img, 0, 0);
-  }, 512),
-
-  // ── Uranus: featureless haze with faint banding ───────────────────────────
-  uranus: makeTexture((ctx, S) => {
-    const img = ctx.createImageData(S, S);
-    const d = img.data;
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      const n = fbm(x/S*3, y/S*3, 70, 3) * 0.15;
-      const i4 = (y * S + x) * 4;
-      d[i4]=110+n*40;d[i4+1]=195+n*30;d[i4+2]=200+n*20;d[i4+3]=255;
-    }
-    ctx.putImageData(img, 0, 0);
-  }, 256),
-
-  // ── Neptune: deep blue with faint storm wisps ─────────────────────────────
-  neptune: makeTexture((ctx, S) => {
-    const img = ctx.createImageData(S, S);
-    const d = img.data;
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      const n  = fbm(x/S*4, y/S*4, 80, 5);
-      const n2 = fbm(x/S*8, y/S*8, 81, 3);
-      const i4 = (y * S + x) * 4;
-      d[i4]=20+n*30;d[i4+1]=50+n*60;d[i4+2]=160+n*60;d[i4+3]=255;
-      if (n2 > 0.65) { const a=(n2-0.65)*3; d[i4]+=a*80;d[i4+1]+=a*80;d[i4+2]+=a*40; }
-    }
-    ctx.putImageData(img, 0, 0);
-  }, 512),
-};
+  return {model,corona,time};
+})();

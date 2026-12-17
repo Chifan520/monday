@@ -1,6 +1,5 @@
 // ── Sun ───────────────────────────────────────────────────────────────────────
 (window.PLANET_DEFS || (window.PLANET_DEFS = {}))['sun'] = {
-  texUrl: 'src/img/The_Sun_by_the_Atmospheric_Imaging_Assembly_of_NASA%27s_Solar_Dynamics_Observatory_-_20100819.jpg',
   features: [
     { key:'sunspot',  title:'太阳黑子 Sunspots',     desc:'光球表面低温区，温度约3,800°C。由强磁场抑制对流形成。黑子数量遵循约11年的活动周期（太阳周），峰值时可达200个以上。单个黑子寿命从数天至数月不等。' },
     { key:'granules', title:'米粒组织 Granulation',   desc:'光球层的蜂窝状对流胞结构，典型直径约1,000km，寿命仅8-15分钟。热气体从中心上升、冷却后沿边缘下沉，形成明亮的颗粒状纹理，是太阳能量输运的主要方式。' },
@@ -39,18 +38,5 @@
         ctx.strokeStyle='rgba(255,150,30,0.8)'; ctx.lineWidth=2; ctx.stroke();
       },
     }[key] || function(){})();
-  },
-  buildLayers(mesh, r, layers) {
-    const mat = mesh.material;
-    if (mat) mat.color = new THREE.Color(1, 0.92, 0.55);
-    for(let fi=0;fi<8;fi++){
-      const fGeo=new THREE.RingGeometry(r*(1.06+fi*0.12),r*(1.12+fi*0.12),32,1,Math.random()*Math.PI,Math.PI*0.35);
-      const fCol=new THREE.Color().setHSL(0.1+Math.random()*0.07,1,0.55+Math.random()*0.4);
-      const fMat=new THREE.MeshBasicMaterial({color:fCol,transparent:true,opacity:0.36-fi*0.035,side:THREE.DoubleSide,fog:false,depthWrite:false});
-      const flare=new THREE.Mesh(fGeo,fMat);
-      flare.rotation.set(Math.random()*Math.PI,Math.random()*Math.PI*2,0);
-      mesh.add(flare);
-      layers.push({mesh:flare,type:'flare',speed:0.001+Math.random()*0.005});
-    }
   },
 };

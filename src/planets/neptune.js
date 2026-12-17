@@ -1,6 +1,5 @@
 // ── Neptune ───────────────────────────────────────────────────────────────────
 (window.PLANET_DEFS || (window.PLANET_DEFS = {}))['neptune'] = {
-  texUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/20/Neptune_Voyager2_color_calibrated.png/1024px-Neptune_Voyager2_color_calibrated.png',
   features: [
     { key:'dark_spot',  title:'大暗斑 Great Dark Spot',        desc:'海王星南半球的巨大反气旋风暴，大小与地球相当。1989年旅行者2号首次观测到，1994年哈勃望远镜发现已消失，但北半球出现新暗斑。暗斑生命周期比木星大红斑短得多，仅数年。' },
     { key:'supersonic', title:'超音速风暴 Supersonic Winds',   desc:'海王星拥有太阳系最高风速，可达2,100km/h（约580m/s，远超地球音速340m/s）。大风速与行星内部热流和环境低温（-218°C）有关，低温降低大气黏性，使气体高速流动成为可能。' },
@@ -30,13 +29,5 @@
         ctx.strokeStyle='rgba(255,255,255,0.3)'; ctx.setLineDash([1,1]); ctx.beginPath(); ctx.arc(w/2,w/2,17,0,Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
       },
     }[key] || function(){})();
-  },
-  buildLayers(mesh, r, layers) {
-    const atmo = makeAtmosphereMesh(r, 0x8899cc, { intensity: 0.55, power: 3, scale: 1.1 });
-    mesh.add(atmo); layers.push({ mesh: atmo, type: 'none', speed: 0 });
-    const storm = new THREE.Mesh(
-      new THREE.SphereGeometry(r*1.025,36,36),
-      new THREE.MeshBasicMaterial({color:0x8899cc,transparent:true,opacity:0.2,fog:false,depthWrite:false}));
-    mesh.add(storm); layers.push({mesh:storm,type:'rotate',speed:0.0006});
   },
 };

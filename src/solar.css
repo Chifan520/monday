@@ -1,0 +1,113 @@
+* { box-sizing:border-box; margin:0; padding:0; }
+:root { color-scheme:dark; font-family:system-ui,"PingFang SC",sans-serif; color:#eaf5ff; --edge:26px; --bottom:142px; }
+body { background:#01030c; overflow:hidden; }
+body::before {
+  content:""; position:fixed; inset:-28%; transform:rotate(-17deg);
+  background:url(../assets/solar/sky.jpg) center center/cover no-repeat;
+  opacity:.72; filter:brightness(1.7);
+}
+body::after {
+  content:""; position:fixed; inset:0; pointer-events:none;
+  background:radial-gradient(ellipse at 18% 32%,#0b33512b,transparent 60%),
+             linear-gradient(#01040caa,transparent 22%,transparent 68%,#01050dc4);
+}
+button { font:inherit; color:inherit; background:none; border:0; cursor:pointer; }
+button:focus-visible { outline:2px solid #8edde1; outline-offset:-3px; }
+#space, #labels { width:100%; height:100%; position:fixed; inset:0; z-index:1; }
+#space { touch-action:none; cursor:grab; }
+#labels { z-index:2; pointer-events:none; }
+header,footer { position:fixed; left:var(--edge); right:var(--edge); z-index:4; display:flex; align-items:center; pointer-events:none; }
+header { top:22px; justify-content:space-between; }
+.brand, .actions, .actions button, .bar, .p-name-row, .fp-feature-header { display:flex; align-items:center; }
+.brand { gap:13px; color:#c2e4fd; }
+h1 { color:#fff; font-size:21px; font-weight:560; letter-spacing:5px; line-height:1.35; }
+.brand span,.fps { font:10px ui-monospace,monospace; letter-spacing:2.6px; color:#9db8cf; }
+.actions { gap:9px; pointer-events:auto; }
+.actions button {
+  font-size:13px; border:1px solid #b2d6ff3b; height:36px; min-width:36px; gap:8px;
+  justify-content:center; border-radius:20px; background:#061524a0;
+}
+.actions button:hover,.p-subtitle-link:hover { background:#17364b; }
+#reset { padding:0 15px; }
+.fps { margin-right:10px; letter-spacing:1px; }
+.fps b { font-weight:500; color:#cae5f6; }
+.back,.zoom .home,.resume,#play[aria-pressed=true] .pause {display:none;}
+.zoom .back,#play[aria-pressed=true] .resume {display:inline;}
+footer { bottom:18px; flex-direction:column; gap:12px; }
+#bodies {
+  max-width:100%; display:flex; background:linear-gradient(160deg,#102131cc,#050c17e6);
+  box-shadow:0 10px 40px #0005; border:1px solid #bddfff33;
+  border-radius:17px; pointer-events:auto; overflow-x:auto; scrollbar-width:none;
+}
+#bodies button {
+  flex:0 0 auto; width:clamp(56px,6.4vw,84px); height:76px; padding-bottom:8px;
+  letter-spacing:1px; font-size:12px; color:#b5c9d7; border-bottom:2px solid transparent;
+}
+#bodies button:hover,#bodies button[aria-pressed=true] {
+  background:linear-gradient(transparent,#72c5f51c); color:white; border-color:#84dcea;
+}
+#bodies canvas { width:44px; height:44px; margin:1px auto; display:block; transition:transform .2s; }
+#bodies button:hover canvas { transform:scale(1.12); }
+#bodies [data-key=sun] canvas {filter:drop-shadow(0 0 7px #ff981999);}
+#controls {font-size:11px; color:#89a5bb; letter-spacing:1px;}
+#notice {position:fixed; top:10%; left:50%; transform:translateX(-50%); z-index:6; font-size:13px; color:#b6d8ed;}
+aside {
+  position:fixed; z-index:3; top:90px; max-height:calc(100% - 90px - var(--bottom));
+  display:flex; flex-direction:column; overflow:hidden;
+  background:linear-gradient(145deg,#0e2031dd,#040c17e8); border:1px solid #a1d4ff30;
+   border-radius:14px; box-shadow:0 12px 50px #0004;
+  transition:opacity .24s,transform .32s,visibility .32s; visibility:hidden; opacity:0;
+}
+#panel { right:var(--edge); width:322px; transform:translateX(25px); }
+#feature-panel {left:var(--edge); width:262px; transform:translateX(-25px);}
+#panel.open, #feature-panel.open {opacity:1; transform:none; visibility:visible;}
+.bar { min-height:40px; border-bottom:1px solid #a1d4ff20; padding:0 9px 0 18px; justify-content:space-between; }
+.bar span,.p-section-title { font-size:11px; color:#91d9e3; letter-spacing:2px; }
+#panel-close {width:32px; height:32px; font-size:20px; color:#abc5dd;}
+#panel-close:hover {color:white;}
+#panel-scroll,#fp-body {padding:16px 18px; overflow:auto; scrollbar-width:thin; scrollbar-color:#39607a transparent;}
+body:not(.zoom) #fp-body {display:none;}
+.p-name-row {gap:14px;}
+.p-name {font-size:26px; font-weight:550; letter-spacing:4px;}
+.p-en {font:11px ui-monospace,monospace; letter-spacing:3px; color:#8aafcb; margin-top:3px;}
+.p-subtitle-link {font-size:11px; color:#b2e6ff; border:1px solid #75d7e863; border-radius:6px; padding:4px 8px;}
+.p-tagline,.p-section p,.fp-feature-desc {color:#b1c7d8; font-size:12px; line-height:1.78; margin-top:7px;}
+.p-tagline {margin-top:10px; color:#dbe9f4;}
+.p-section {border-top:1px solid #b7deff22; margin-top:15px; padding-top:14px;}
+.p-stats {display:grid; grid-template-columns:1fr 1fr; margin-top:12px; gap:12px;}
+.p-stat-label {color:#89a6bd; font-size:11px;}
+.p-stat-value {color:#d0e7f5; font-size:12px; margin-top:3px;}
+.fp-feature-header {gap:12px; font-size:13px; font-weight:540;}
+.fp-feature-canvas {border-radius:50%; width:39px; height:39px; flex:none;}
+.fp-feature+.fp-feature {margin-top:15px; padding-top:15px; border-top:1px solid #b7deff22;}
+@media(max-width:1059px){
+  :root {--edge:16px;}
+  #feature-panel { display:none; }
+  #fp-body { overflow:visible; padding:0; margin-top:18px; }
+}
+@media(max-width:759px){
+  :root {--edge:12px; --bottom:87px;}
+  header { top:10px; }
+  .brand {gap:8px;}
+  .brand svg {width:31px;}
+  h1 {font-size:17px;}
+  .brand span {font-size:8px;letter-spacing:1.6px;}
+  .fps,#controls { display:none; }
+  footer {bottom:10px;}
+  #bodies button {height:64px;font-size:11px;}
+  #bodies canvas {height:36px;width:36px;}
+  #panel { top:auto; bottom:var(--bottom); width:calc(100% - 2*var(--edge)); max-height:34vh; }
+  .zoom #panel {max-height:26vh;}
+  .bar {min-height:30px;}
+  .p-name {font-size:21px;}
+  #panel-scroll {padding:10px 14px;}
+}
+@media(max-height:590px){
+  :root {--bottom:76px;}
+  #controls {display:none;}
+  #bodies button {height:52px; font-size:11px;}
+  #bodies canvas {width:29px; height:29px;}
+  footer {bottom:8px;}
+  header {top:8px;}
+  aside {top:60px;max-height:calc(100% - 140px);}
+}

@@ -1,6 +1,5 @@
 // ── Jupiter ───────────────────────────────────────────────────────────────────
 (window.PLANET_DEFS || (window.PLANET_DEFS = {}))['jupiter'] = {
-  texUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/50/Jupiter%2C_image_taken_by_NASA%27s_Hubble_Space_Telescope%2C_June_2019_-_Edited.jpg/1280px-Jupiter%2C_image_taken_by_NASA%27s_Hubble_Space_Telescope%2C_June_2019_-_Edited.jpg',
   features: [
     { key:'great_red', title:'大红斑 Great Red Spot',       desc:'已持续至少358年的巨大反气旋风暴，宽度现约为1.3倍地球直径（持续缩小中，19世纪时曾达3倍地球直径）。风速可达432km/h。其砖红色成因尚未完全确定，可能与高层大气中的复杂有机分子有关。' },
     { key:'bands',     title:'云带结构 Belt-Zone',           desc:'木星大气由明暗交替的云带组成，明亮带为上升气流（zone）、暗带为下沉气流（belt）。不同纬度以相反方向高速流动，风速差异在交界处产生强烈湍流和涡旋，形成丰富的云层纹理。' },
@@ -29,14 +28,5 @@
         });
       },
     }[key] || function(){})();
-  },
-  buildLayers(mesh, r, layers) {
-    const atmo = makeAtmosphereMesh(r, 0xddbb99, { intensity: 0.4, power: 3, scale: 1.08 });
-    mesh.add(atmo); layers.push({ mesh: atmo, type: 'none', speed: 0 });
-    const spot = new THREE.Mesh(
-      new THREE.PlaneGeometry(r*0.55,r*0.35),
-      new THREE.MeshBasicMaterial({color:0xcc4422,transparent:true,opacity:0.62,fog:false,depthWrite:false,side:THREE.DoubleSide}));
-    spot.rotation.x=Math.PI*0.55; spot.position.set(r*0.35,r*0.05,r*0.85);
-    mesh.add(spot); layers.push({mesh:spot,type:'pulse',speed:0.05});
   },
 };

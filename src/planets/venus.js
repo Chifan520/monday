@@ -1,6 +1,5 @@
 // ── Venus ─────────────────────────────────────────────────────────────────────
 (window.PLANET_DEFS || (window.PLANET_DEFS = {}))['venus'] = {
-  texUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b2/Venus_globe.jpg/1024px-Venus_globe.jpg',
   features: [
     { key:'volc',       title:'盾形火山 Shield Volcanoes', desc:'金星表面遍布大型盾形火山，马亚特火山高达8km，可能仍在活动。盾形火山由低黏度熔岩层层堆叠形成，坡度平缓。金星大气SO₂浓度波动也暗示近期火山活动。' },
     { key:'greenhouse', title:'失控温室效应',              desc:'金星大气CO₂占比96.5%，地表气压达地球92倍。太阳辐射穿透大气加热地表，地表向外辐射的红外线却无法逃逸——温室效应失控使表面温度高达465°C，足以融化铅。' },
@@ -32,13 +31,5 @@
         ctx.fillStyle='rgba(120,60,20,0.3)'; ctx.fillRect(5,22,38,6);
       },
     }[key] || function(){})();
-  },
-  buildLayers(mesh, r, layers) {
-    const atmo = makeAtmosphereMesh(r, 0xddbb88, { intensity: 0.85, power: 2.5, scale: 1.16 });
-    mesh.add(atmo); layers.push({ mesh: atmo, type: 'none', speed: 0 });
-    const haze = new THREE.Mesh(
-      new THREE.SphereGeometry(r*1.03,40,40),
-      new THREE.MeshBasicMaterial({color:0xddaa55,transparent:true,opacity:0.28,fog:false,depthWrite:false}));
-    mesh.add(haze); layers.push({mesh:haze,type:'rotate',speed:-0.0003});
   },
 };

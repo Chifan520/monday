@@ -1,6 +1,5 @@
 // ── Moon (Luna) ───────────────────────────────────────────────────────────────
 (window.PLANET_DEFS || (window.PLANET_DEFS = {}))['moon'] = {
-  texUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e1/FullMoon2010.jpg/1024px-FullMoon2010.jpg',
   features: [
     { key:'maria',      title:'月海 Lunar Maria',           desc:'月球正面暗色区域，约占可见面积31%。由约30-39亿年前的玄武岩熔岩流填充巨大撞击盆地形成。雨海直径1,123km，静海直径873km。月海陨击坑密度远低于月陆，表明其表面相对年轻。' },
     { key:'highlands',  title:'月陆 Highlands',             desc:'亮色斜长岩高地，覆盖月球大部分表面，是月球最古老的地壳（>44亿年）。由月球早期岩浆洋结晶形成，轻质斜长石上浮堆积。月陆陨击坑极其密集，记录着太阳系早期剧烈撞击史。' },
@@ -34,11 +33,5 @@
         ctx.beginPath(); ctx.arc(w/2,36,6,Math.PI,0); ctx.strokeStyle='rgba(60,60,80,0.5)'; ctx.stroke();
       },
     }[key] || function(){})();
-  },
-  buildLayers(mesh, r, layers) {
-    const dust = new THREE.Mesh(
-      new THREE.SphereGeometry(r*1.02,32,32),
-      new THREE.MeshBasicMaterial({color:0x999999,transparent:true,opacity:0.12,fog:false,depthWrite:false}));
-    mesh.add(dust); layers.push({mesh:dust,type:'none',speed:0});
   },
 };

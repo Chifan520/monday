@@ -1,9 +1,8 @@
 // ── Mercury ──────────────────────────────────────────────────────────────────
 (window.PLANET_DEFS || (window.PLANET_DEFS = {}))['mercury'] = {
-  texUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/30/Mercury_in_color_-_Prockter07_centered.jpg/1024px-Mercury_in_color_-_Prockter07_centered.jpg',
   features: [
     { key:'cal_basin', title:'卡洛里斯盆地 Caloris',    desc:'太阳系最大撞击盆地之一，直径约1,550km。形成于约39亿年前的晚期重轰炸期。盆地周边有高达2km的环形山脉，对跖点存在因地震波汇聚形成的怪异地形。' },
-    { key:'scarp',     title:'陨击密度 Crater Density', desc:'水星表面陨击坑密度与月球高地相当，年轻撞击坑周围有明亮的辐射纹。陨击密度高表明表面极为古老（>40亿年），无板块构造和大气侵蚀来抹除陨击记录。' },
+    { key:'density',   title:'陨击密度 Crater Density', desc:'水星表面陨击坑密度与月球高地相当，年轻撞击坑周围有明亮的辐射纹。陨击密度高表明表面极为古老（>40亿年），无板块构造和大气侵蚀来抹除陨击记录。' },
     { key:'scarp',     title:'叶片状悬崖 Scarps',       desc:'水星表面独特的巨大悬崖，高度可达1km、长数百公里。由核心冷却收缩导致地壳压缩形成，证明水星半径已缩小约7km。是水星最具辨识性的构造特征之一。' },
   ],
   drawIllo(key, ctx, w) {
@@ -22,6 +21,10 @@
         ctx.beginPath(); ctx.arc(20,28,10,0,Math.PI*2); ctx.stroke();
         ctx.fillStyle='rgba(40,35,25,0.5)'; ctx.fill();
       },
+      density() {
+        ctx.fillStyle='#777'; ctx.fillRect(0,0,w,w);
+        for(let i=0;i<44;i++) crater(Math.random()*w,Math.random()*w,1+Math.random()*4,'rgba(24,21,18,.57)');
+      },
       scarp() {
         ctx.fillStyle='#555'; ctx.fillRect(0,0,w,w);
         crater(10,20,4,'rgba(40,35,25,0.6)'); crater(30,15,3,'rgba(40,35,25,0.5)');
@@ -31,5 +34,4 @@
       },
     }[key] || function(){})();
   },
-  buildLayers(_mesh, _r, _layers) { /* real texture already shows craters */ },
 };

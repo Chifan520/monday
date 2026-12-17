@@ -22,9 +22,9 @@ function renderPanel(p, zoomMode) {
 
   let subtitleHTML = '';
   if (moon) {
-    subtitleHTML = `<span class="p-subtitle-link" data-target="moon">月球 MOON</span>`;
+    subtitleHTML = `<button class="p-subtitle-link" data-target="moon">月球 MOON</button>`;
   } else if (parentPlanet) {
-    subtitleHTML = `<span class="p-subtitle-link" data-target="planet">${parentPlanet.name} ${parentPlanet.en.toUpperCase()}</span>`;
+    subtitleHTML = `<button class="p-subtitle-link" data-target="planet">${parentPlanet.name} ${parentPlanet.en.toUpperCase()}</button>`;
   }
 
   panelBody.innerHTML = `
@@ -64,4 +64,5 @@ function renderPanel(p, zoomMode) {
   }
 
   panel.classList.add('open');
+  document.getElementById('panel-scroll').scrollTop=0;
 }
