@@ -96,7 +96,7 @@ async function check(browser,[name,width,height,hash]) {
       if (document.querySelector('[role=tab],[data-section],.sections') ||
         document.querySelector('.window:not([hidden])')) problems.push('多余的标签页或菜单');
       if (details) {
-        if (right.right!==innerWidth-16 || right.top!==16 || right.width!==320 || right.bottom>innerHeight-16 ||
+        if (right.right!==innerWidth-16 || right.top!==(near ? 92 : 16) || right.width!==320 || right.bottom>innerHeight-16 ||
             panelBody.clientHeight!==panelBody.scrollHeight || panelBody.querySelectorAll('.p-stat').length!==6 ||
             !panelBody.querySelector('.p-tagline') || panelBody.querySelectorAll('.p-section').length!==3)
           problems.push('右侧资料尺寸或完整性');
@@ -110,7 +110,7 @@ async function check(browser,[name,width,height,hash]) {
       } else {
         const {x,y,size}=framing();
         if (planetKey(zoomedPlanet)!==name) problems.push('观测目标');
-        if (left.left!==16 || left.top!==92 || left.width!==260 || left.bottom>innerHeight ||
+        if (left.left!==16 || left.top!==right.top || left.width!==260 || left.bottom>innerHeight-16 ||
             fpBody.clientHeight!==fpBody.scrollHeight || fpBody.children.length!==PLANET_DEFS[name].features.length ||
             box('.fp-feature-canvas').width!==48) problems.push('左侧图鉴尺寸或完整性');
         if (x-size/2<=left.right || x+size/2>=right.left || y-size/2<0 || y+size/2>innerHeight)

@@ -43,7 +43,7 @@ async function checkPanels(page, key, near) {
       row.querySelector('.p-stat-label').textContent!==p.stats[i].label ||
       row.querySelector('.p-stat-value').textContent!==p.stats[i].value)) issues.push('incomplete stats');
     const right=panel.getBoundingClientRect();
-    if (right.width!==320 || right.top!==16 || right.bottom>innerHeight ||
+    if (right.width!==320 || right.top!==(near ? 92 : 16) || right.bottom>innerHeight-16 ||
       stats.at(-1).getBoundingClientRect().bottom>right.bottom || panelBody.scrollTop) issues.push('right panel overflow');
     if (near) {
       const features=PLANET_DEFS[key].features;
@@ -53,7 +53,7 @@ async function checkPanels(page, key, near) {
         el.querySelector('.fp-feature-title').textContent!==features[i].title ||
         el.querySelector('.fp-feature-desc').textContent!==features[i].desc ||
         el.querySelector('canvas')?.width!==48)) issues.push('incomplete feature list');
-      if (left.width!==260 || left.top!==92 || left.bottom>innerHeight ||
+      if (left.width!==260 || left.top!==right.top || left.bottom>innerHeight-16 ||
         items.at(-1).getBoundingClientRect().bottom>left.bottom || fpBody.scrollTop) issues.push('left panel overflow');
       const {x,y,size}=framing();
       if (x-size/2<=left.right || x+size/2>=right.left || y<size/2) issues.push('body behind panel');
