@@ -1,6 +1,6 @@
 // ── Sun ───────────────────────────────────────────────────────────────────────
 (window.PLANET_DEFS || (window.PLANET_DEFS = {}))['sun'] = {
-  texUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b4/The_Sun_by_the_Atmospheric_Imaging_Assembly_of_NASA%27s_Solar_Dynamics_Observatory_-_20100819.jpg/1280px-The_Sun_by_the_Atmospheric_Imaging_Assembly_of_NASA%27s_Solar_Dynamics_Observatory_-_20100819.jpg',
+  texUrl: 'src/img/The_Sun_by_the_Atmospheric_Imaging_Assembly_of_NASA%27s_Solar_Dynamics_Observatory_-_20100819.jpg',
   features: [
     { key:'sunspot',  title:'太阳黑子 Sunspots',     desc:'光球表面低温区，温度约3,800°C。由强磁场抑制对流形成。黑子数量遵循约11年的活动周期（太阳周），峰值时可达200个以上。单个黑子寿命从数天至数月不等。' },
     { key:'granules', title:'米粒组织 Granulation',   desc:'光球层的蜂窝状对流胞结构，典型直径约1,000km，寿命仅8-15分钟。热气体从中心上升、冷却后沿边缘下沉，形成明亮的颗粒状纹理，是太阳能量输运的主要方式。' },

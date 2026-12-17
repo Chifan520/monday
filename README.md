@@ -10,8 +10,11 @@
 monday/
 ├── solar-system.html          # 【主入口】太阳系3D星图
 ├── src/
-│   ├── overview.js            # 全景模式引擎（场景、纹理、轨道、交互）
-│   ├── zoom.js                # 放大模式调度器（纹理懒加载 + 相机缩放）
+│   ├── overview.js            # 全景模式引擎（场景、后期、轨道、交互、动画循环）
+│   ├── zoom.js                # 放大模式调度器（纹理懒加载 + 相机缩放 + 材质切换）
+│   ├── core/                  # 共享工具与数据（先于其它模块加载）
+│   │   ├── textures.js        # 噪声/FBM/程序化纹理/光晕/大气 fresnel shader
+│   │   └── data.js            # PLANETS / SUN_DATA 数据 + planetKey 助手
 │   ├── planets/               # 各天体独立定义（素材 + 特征 + 表面层）
 │   │   ├── sun.js
 │   │   ├── mercury.js
@@ -24,10 +27,12 @@ monday/
 │   │   ├── neptune.js
 │   │   └── moon.js
 │   └── panels/                # 面板 UI 独立模块
+│       ├── panel.js           # 详情面板共享渲染器（合并点击/放大两处）
 │       ├── feature-panel.js   # 左侧科普特征面板
 │       └── detail-panel.js    # 右侧详情/数据面板
 ├── libs/
-│   └── three.min.js           # Three.js r128 本地库 (589KB)
+│   ├── three.min.js           # Three.js r128 本地库 (589KB)
+│   └── postprocessing/        # r128 后期处理（EffectComposer + UnrealBloomPass）
 ├── neural-network-3d.html     # 3D神经网络可视化（独立页面）
 ├── neural-network-viz.html    # 2D Canvas神经网络可视化（独立页面）
 └── README.md
@@ -41,10 +46,10 @@ monday/
 
 | 模式 | 文件 | 纹理来源 | 材质 | 光照 |
 |------|------|----------|------|------|
-| **全景** | `src/overview.js` | Canvas 程序化 FBM 噪声 | `MeshPhongMaterial` | PointLight + Ambient |
-| **放大** | `src/zoom.js` + `src/planets/*.js` | NASA/Wikimedia 真实照片（懒加载） | `MeshBasicMaterial` | 完全忽略（全亮） |
+| **全景** | `src/overview.js` | Canvas 程序化 FBM 噪声 | `MeshStandardMaterial`（PBR） | 无衰减 PointLight + 低 Ambient（昼夜交界） |
+| **放大** | `src/zoom.js` + `src/planets/*.js` | NASA/Wikimedia 真实照片（懒加载） | `MeshPhongMaterial`（太阳为 Basic） | PointLight（保留明暗交界） |
 
-**切换机制：** 双击行星 → `overview.js` 调用 `zoomToPlanet()` → 相机平滑飞近（距离 = 半径 × 5），材质从 Phong 切换为 Basic，真实纹理按需加载替换程序化纹理。
+**切换机制：** 双击行星 → `overview.js` 调用 `zoomToPlanet()` → 相机以 cubic 缓动飞近（时长约 1.2s），行星材质从 Standard 切换为 Phong（保留光照、呈现昼夜交界），太阳保持 Basic 自发光，真实纹理按需加载替换程序化纹理，并叠加 fresnel 大气边缘光。
 
 ### 模块化天体定义
 
@@ -73,7 +78,7 @@ PLANET_DEFS['earth'] = {
 
 ### 程序化纹理系统（全景模式）
 
-所有全景纹理通过 **Fractal Brownian Motion (FBM)** 噪声在 Canvas 上实时生成：
+所有全景纹理在 `src/core/textures.js` 中通过 **Fractal Brownian Motion (FBM)** 噪声在 Canvas 上实时生成：
 
 - `vnoise()` — 单层值噪声（正弦哈希伪随机）
 - `fbm()` — 多倍频程叠加（5-6 层 octave）
@@ -82,6 +87,12 @@ PLANET_DEFS['earth'] = {
 ### 太阳光晕系统
 
 三层加性混合（`AdditiveBlending`）Sprite，从中心向外：白热核心 → 暖橙日冕 → 暗红扩散，每层径向渐变 Canvas → `THREE.Sprite`，无生硬球体边缘。
+
+### 后期处理与大气边缘光
+
+- **Bloom**：`EffectComposer` + `UnrealBloomPass`（`libs/postprocessing/`），太阳与光晕泛光，暗行星不过阈。
+- **均匀光照**：`sunLight` 设 `decay = 0`，各行星受同等方向光，配低 `AmbientLight` 形成锐利昼夜交界。
+- **大气 fresnel**：`makeAtmosphereMesh()`（`src/core/textures.js`）为放大态行星叠加边缘散射光（地球蓝、金星黄等）。
 
 ---
 

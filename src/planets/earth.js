@@ -34,7 +34,8 @@
     }[key] || function(){})();
   },
   buildLayers(mesh, r, layers) {
-    // dynamicCloudTex is defined in zoom.js (global scope)
+    const atmo = makeAtmosphereMesh(r, 0x4a90ff, { intensity: 0.9, power: 3, scale: 1.14 });
+    mesh.add(atmo); layers.push({ mesh: atmo, type: 'none', speed: 0 });
     const cloud = new THREE.Mesh(
       new THREE.SphereGeometry(r*1.03,48,48),
       new THREE.MeshBasicMaterial({map:dynamicCloudTex,transparent:true,opacity:0.45,fog:false,depthWrite:false}));

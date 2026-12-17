@@ -31,6 +31,8 @@
     }[key] || function(){})();
   },
   buildLayers(mesh, r, layers) {
+    const atmo = makeAtmosphereMesh(r, 0xddbb99, { intensity: 0.4, power: 3, scale: 1.08 });
+    mesh.add(atmo); layers.push({ mesh: atmo, type: 'none', speed: 0 });
     const spot = new THREE.Mesh(
       new THREE.PlaneGeometry(r*0.55,r*0.35),
       new THREE.MeshBasicMaterial({color:0xcc4422,transparent:true,opacity:0.62,fog:false,depthWrite:false,side:THREE.DoubleSide}));

@@ -34,6 +34,8 @@
     }[key] || function(){})();
   },
   buildLayers(mesh, r, layers) {
+    const atmo = makeAtmosphereMesh(r, 0xddbb88, { intensity: 0.85, power: 2.5, scale: 1.16 });
+    mesh.add(atmo); layers.push({ mesh: atmo, type: 'none', speed: 0 });
     const haze = new THREE.Mesh(
       new THREE.SphereGeometry(r*1.03,40,40),
       new THREE.MeshBasicMaterial({color:0xddaa55,transparent:true,opacity:0.28,fog:false,depthWrite:false}));

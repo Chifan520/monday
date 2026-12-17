@@ -1,5 +1,5 @@
 // ── Zoom mode: texture loading + camera zoom ──────────────────────────────────
-// Panel functions live in src/panels/feature-panel.js and src/panels/detail-panel.js
+// Panel functions live in src/panels/panel.js / feature-panel.js / detail-panel.js
 
 const _texLoader = new THREE.TextureLoader();
 const REAL_TEX = {};
@@ -10,30 +10,46 @@ function loadTexIfNeeded(key) {
   const url = PLANET_DEFS[key] && PLANET_DEFS[key].texUrl;
   if (!url) return Promise.reject(new Error('no url: ' + key));
   return new Promise((resolve, reject) =>
-    _texLoader.load(url, tex => { REAL_TEX[key] = tex; resolve(tex); }, undefined, reject));
+    _texLoader.load(url, tex => {
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      if (typeof renderer !== 'undefined' && renderer.capabilities) {
+        tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      }
+      REAL_TEX[key] = tex;
+      resolve(tex);
+    }, undefined, reject));
 }
 
-let prevPhongMat = null;
-
-function makeCloudTex(size) {
-  const c = document.createElement('canvas'); c.width = c.height = size || 512;
-  const ctx = c.getContext('2d');
-  const img = ctx.createImageData(c.width, c.width);
-  for (let y = 0; y < c.width; y++) for (let x = 0; x < c.width; x++) {
-    const n = fbm(x / c.width * 6, y / c.width * 6, 99, 4);
-    const a = n > 0.5 ? (n - 0.5) * 3 : 0;
-    const i4 = (y * c.width + x) * 4;
-    img.data[i4]=255; img.data[i4+1]=255; img.data[i4+2]=255; img.data[i4+3]=Math.min(255, a*255);
-  }
-  ctx.putImageData(img, 0, 0);
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  return tex;
-}
-const dynamicCloudTex = makeCloudTex(512);
+// 放大时被替换掉的材质（退出/切换时恢复）
+let prevMat = null;
 
 // ── Core zoom helpers ─────────────────────────────────────────────────────────
 const _worldPos = new THREE.Vector3();
+
+// 相机距离系数：小行星拉近、大行星略远（土星需容纳光环）
+const ZOOM_DIST_OVERRIDES = { sun: 3.0, jupiter: 4.0, saturn: 5.0, uranus: 4.4, neptune: 4.4 };
+function zoomDistFactor(key) {
+  return ZOOM_DIST_OVERRIDES[key] || 3.6;
+}
+
+// 高光锐度：岩质粗糙、气态/冰巨星略光滑
+function zoomShininess(key) {
+  if (key === 'sun') return 24;
+  if (['jupiter', 'saturn', 'uranus', 'neptune'].indexOf(key) !== -1) return 14;
+  return 6;
+}
+
+// 放大材质：行星用 Phong（保留昼夜交界）；太阳自发光，用 Basic（无光照）
+function makeZoomMaterial(p, map) {
+  if (planetKey(p) === 'sun') {
+    return new THREE.MeshBasicMaterial({ map: map, fog: false });
+  }
+  return new THREE.MeshPhongMaterial({
+    map: map,
+    shininess: zoomShininess(planetKey(p)),
+    specular: new THREE.Color(0x333333),
+  });
+}
 
 function _cleanupLayers() {
   surfaceAnimLayers.forEach(l => l.mesh.parent && l.mesh.parent.remove(l.mesh));
@@ -41,14 +57,14 @@ function _cleanupLayers() {
 }
 
 function _applyZoom(p, mat) {
-  const key = _planetKey(p);
+  const key = planetKey(p);
   loadTexIfNeeded(key).then(tex => {
     if (zoomedPlanet !== p) return;
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     mat.map = tex; mat.needsUpdate = true;
   }).catch(() => {});
   const def = PLANET_DEFS[key];
-  if (def) def.buildLayers(p.mesh, p.r || 1, surfaceAnimLayers);
+  if (def && def.buildLayers) def.buildLayers(p.mesh, p.r || 1, surfaceAnimLayers);
 }
 
 function zoomToPlanet(p) {
@@ -57,11 +73,12 @@ function zoomToPlanet(p) {
   zoomedPlanet = p;
   p.mesh.getWorldPosition(_worldPos);
   targetCamPos.copy(_worldPos);
-  targetDist = (p.r || 6) * ZOOM_DIST_FACTOR;
-  prevPhongMat = p.mesh.material;
-  const mat = new THREE.MeshBasicMaterial({ map: prevPhongMat.map, fog: false });
+  targetDist = (p.r || 6) * zoomDistFactor(planetKey(p));
+  prevMat = p.mesh.material;
+  const mat = makeZoomMaterial(p, prevMat.map);
   p.mesh.material = mat;
   _applyZoom(p, mat);
+  beginFly(1.2);
   openFeaturePanel(p);
   openPanelForZoom(p);
 }
@@ -71,33 +88,35 @@ function zoomOut() {
   const p = zoomedPlanet;
   closeFeaturePanel();
   _cleanupLayers();
-  if (prevPhongMat) {
+  if (prevMat) {
     p.mesh.material.dispose();
-    p.mesh.material = prevPhongMat;
-    prevPhongMat = null;
+    p.mesh.material = prevMat;
+    prevMat = null;
   }
   zoomedPlanet = null;
   targetDist = 73;
   targetCamPos.set(0, 0, 0);
+  beginFly(1.0);
 }
 
 // ── Earth ↔ Moon switch (triggered by detail-panel link) ─────────────────────
 function switchZoomTarget(target) {
   if (!zoomedPlanet) return;
   _cleanupLayers();
-  if (prevPhongMat) {
+  if (prevMat) {
     zoomedPlanet.mesh.material.dispose();
-    zoomedPlanet.mesh.material = prevPhongMat;
-    prevPhongMat = null;
+    zoomedPlanet.mesh.material = prevMat;
+    prevMat = null;
   }
   zoomedPlanet = target;
   target.mesh.getWorldPosition(_worldPos);
   targetCamPos.copy(_worldPos);
-  targetDist = (target.r || 6) * ZOOM_DIST_FACTOR;
-  prevPhongMat = target.mesh.material;
-  const mat = new THREE.MeshBasicMaterial({ map: prevPhongMat.map, fog: false });
+  targetDist = (target.r || 6) * zoomDistFactor(planetKey(target));
+  prevMat = target.mesh.material;
+  const mat = makeZoomMaterial(target, prevMat.map);
   target.mesh.material = mat;
   _applyZoom(target, mat);
+  beginFly(1.0);
   openFeaturePanel(target);
   openPanelForZoom(target);
 }

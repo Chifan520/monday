@@ -2,13 +2,8 @@
 const featurePanel = document.getElementById('feature-panel');
 const fpBody = document.getElementById('fp-body');
 
-// Helper: resolve planet key from planet object (shared with zoom.js)
-function _planetKey(p) {
-  return (p === SUN_DATA) ? 'sun' : (p.en || '').toLowerCase();
-}
-
 function openFeaturePanel(p) {
-  const key = _planetKey(p);
+  const key = planetKey(p);
   const def = PLANET_DEFS[key];
   const features = def ? def.features : [];
   if (!features.length) { featurePanel.classList.remove('open'); return; }
