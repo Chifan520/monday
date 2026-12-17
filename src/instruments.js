@@ -1,115 +1,62 @@
-// The optical scales follow the camera. No simulated ship telemetry.
+// Keep the map unobstructed. Menus are mutually exclusive and only opened by the user.
 const Instruments = (() => {
   const el=id=>document.getElementById(id);
-  const compass=el('compass'), clock=el('utc');
-  const degrees=THREE.MathUtils.radToDeg;
-  const wrap=a=>(a%360+360)%360;
-  const pad=n=>String(n).padStart(3,'0');
-  const styles=getComputedStyle(document.documentElement);
-  const gold=styles.getPropertyValue('--gold').trim();
-  const silver=styles.getPropertyValue('--muted').trim();
-  const white=styles.getPropertyValue('--paper').trim();
-  let labelsVisible=true, inspected, previousYaw, previousPitch, previousZoom;
-  let nextClock=0, mapTop, mapBottom, dialWidth;
-  const symbols={
-    radius:'<circle cx="12" cy="12" r="8.6"/><path d="M12 12 18 6"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
-    orbit:'<ellipse cx="12" cy="12" rx="11.3" ry="5.4" transform="rotate(-35 12 12)"/><circle cx="15" cy="10" r="1.5" fill="currentColor"/>',
-    axis:'<circle cx="12" cy="12" r="7.8"/><path d="m7 23 10-22M4 8.5l16 7" />',
-    heat:'<path d="M14 13.4V5a2.5 2.5 0 1 0-5 0v8.4a4.5 4.5 0 1 0 5 0ZM11.5 10v8M17 6h4m-4 3h3"/>'
-  };
+  const menus={catalog:'bodies',settings:'options'};
+  const label=getComputedStyle(document.documentElement).getPropertyValue('--label').trim();
+  let labelsVisible=true, inspected, previousZoom, mapTop, mapBottom, clear=false, painted=false;
 
   function subject(p) {
-    const i=planetMeshes.indexOf(p);
-    const type=i<0 ? (p===SUN_DATA ? '恒星' : '天然卫星') : i<4 ? '类地行星' : i<6 ? '气态巨行星' : '冰巨星';
-    el('type').textContent=type;
-    el('ordinal').textContent=i<0 ? (p===SUN_DATA ? '太阳系中心' : '地球') : '第'+'一二三四五六七八'[i]+'轨道';
-    el('target-name').textContent=p.name;
-    el('target-en').textContent=p.en.toUpperCase();
-    el('tagline').textContent=p.tagline;
-    const stats=[
-      ['radius','半径',p.stats[1].value],
-      [p===SUN_DATA?'heat':'orbit',p.stats[2].label,p.stats[2].value],
-      ['axis','轴倾角',p.tilt+'°']
-    ];
-    el('target-stats').innerHTML=stats.map(([icon,label,value])=>{
-      const [,n,unit]=value.match(/^([0-9,.]+) *(.*)$/);
-      return `<div><dt><svg viewBox="0 0 24 24" aria-hidden="true">${symbols[icon]}</svg>${label}</dt>
-        <dd>${n}<small class="${unit==='°'?'angle':''}">${unit}</small></dd></div>`;
-    }).join('');
-    const other=getMoonForPlanet(p) || getPlanetForMoon(p);
-    const link=el('companion');
-    link.hidden=!other;
-    if (other) {
-      link.innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path fill="currentColor" stroke="none" d="M12 3a9 9 0 1 0 0 18c-6-4-6-14 0-18Z"/></svg>'+other.name;
-      link.onclick=()=>zoomToPlanet(other);
-    }
-    lctx.clearRect(0,0,innerWidth,innerHeight);
-    previousPitch=null;
+    el('target-name').textContent=p ? p.name : '';
+    el('target-en').textContent=p ? p.en.toUpperCase() : 'SOLAR SYSTEM · 3D';
   }
 
   function resize() {
-    const scale=Math.min(2,devicePixelRatio);
-    dialWidth=compass.clientWidth;
-    compass.width=Math.round(dialWidth*scale);
-    compass.height=Math.round(compass.clientHeight*scale);
-    compass.getContext('2d').setTransform(scale,0,0,scale,0,0);
-    mapTop=document.querySelector('header').getBoundingClientRect().bottom+5;
-    mapBottom=document.querySelector('footer').getBoundingClientRect().top-8;
-    previousPitch=previousYaw=null;
+    mapTop=document.querySelector('header').getBoundingClientRect().bottom+4;
+    mapBottom=document.querySelector('footer').getBoundingClientRect().top-4;
   }
-
-  function bearing(yaw) {
-    const value=wrap(degrees(yaw));
-    if (previousYaw!==null && Math.abs(value-previousYaw)<.04) return;
-    previousYaw=value;
-    el('azimuth').textContent=pad(Math.round(value)%360)+'°';
-    if (!dialWidth) return;
-    const ctx=compass.getContext('2d'), mid=dialWidth/2;
-    ctx.clearRect(0,0,dialWidth,31);
-    ctx.textAlign='center';
-    ctx.font='10px DMMono,monospace';
-    for(let a=Math.floor(value-26);a<=value+26;a++) {
-      const x=Math.round(mid+(a-value)*mid/26)+.5;
-      ctx.globalAlpha=Math.max(0,Math.min(.92,(mid-Math.abs(mid-x))/(mid*.42)));
-      ctx.fillStyle=a%5 ? '#69717b' : silver;
-      ctx.fillRect(x,25,1,a%5 ? -4 : -8);
-      if (a%10===0 && Math.abs(a-value)>3) ctx.fillText(pad(wrap(a)),x,11);
+  function dismiss() {
+    let handled=false;
+    for(const [key,id] of Object.entries(menus)) {
+      const menu=el(id), button=el(key);
+      if (menu.hidden) continue;
+      if (menu.contains(document.activeElement)) button.focus({preventScroll:true});
+      menu.hidden=true;
+      button.setAttribute('aria-expanded','false');
+      handled=true;
     }
-    ctx.globalAlpha=1;
-    ctx.fillStyle=gold;
-    ctx.beginPath(); ctx.moveTo(mid-3.5,30); ctx.lineTo(mid,24); ctx.lineTo(mid+3.5,30); ctx.fill();
+    return handled;
   }
-
-  // The etched arc is stationary between drags. Paint only when the elevation changes.
-  function pitch() {
-    const value=degrees(rotX);
-    if (previousPitch!==null && Math.abs(value-previousPitch)<.05) return;
-    previousPitch=value;
-    const c=lctx, {x,y,size}=framing(), small=stacked();
-    const r=size*.5+(small?13:Math.min(innerWidth*.036,60));
-    c.clearRect(0,0,innerWidth,innerHeight);
-    if (innerWidth-x-r<(small?18:46) || innerHeight<460) return;
-    c.save();
-    c.translate(x,y);
-    const span=small?34:44;
-    c.font='11px DMMono,monospace';
-    c.textBaseline='middle';
-    c.strokeStyle=silver;
-    c.fillStyle=silver;
-    for(let a=Math.ceil((value-span)/2)*2;a<=value+span;a+=2) {
-      if (Math.abs(a)>90) continue;
-      const t=(value-a)*Math.PI/180;
-      const cos=Math.cos(t), sin=Math.sin(t);
-      const len=a%10 ? 4 : 11;
-      c.globalAlpha=Math.max(0,Math.min(1,(span-Math.abs(value-a))/14))*(a%10 ? .47 : .82);
-      c.beginPath(); c.moveTo(r*cos,r*sin); c.lineTo((r+len)*cos,(r+len)*sin); c.stroke();
-      if (!small && !(a%20) && Math.abs(a-value)>5) c.fillText((a>0?'+':'')+a+'°',(r+20)*cos,(r+20)*sin);
+  function toggleMenu(key) {
+    const menu=el(menus[key]);
+    const open=menu.hidden;
+    dismiss();
+    closePanel();
+    if (open) {
+      menu.hidden=false;
+      el(key).setAttribute('aria-expanded','true');
+      const selected=key==='catalog' && menu.querySelector('[aria-pressed=true]');
+      (selected || menu.querySelector('button')).focus({preventScroll:true});
     }
-    c.globalAlpha=1;
-    c.fillStyle=gold;
-    c.fillRect(r-10,-.75,small?21:29,1.5);
-    if (!small) c.fillText((value>0?'+':'')+value.toFixed(1)+'°',r+26,0);
-    c.restore();
+  }
+  function clearView(on) {
+    dismiss();
+    closePanel();
+    clear=on;
+    document.body.classList.toggle('clear',on);
+    orbitLines.visible=!on && el('orbits').getAttribute('aria-pressed')==='true';
+    if (on) {
+      const hint='单击画面或按 Esc 返回';
+      setNotice(hint);
+      setTimeout(()=>{ if(notice.textContent===hint) setNotice(''); },1700);
+    } else {
+      setNotice('');
+      resize();
+    }
+  }
+  function restore() {
+    if (!clear) return false;
+    clearView(false);
+    return true;
   }
 
   const pos=new THREE.Vector3();
@@ -128,62 +75,56 @@ const Instruments = (() => {
     const zoom=(startDistance()/camDist).toFixed(2)+'×';
     if (zoom!==previousZoom) el('magnification').textContent=previousZoom=zoom;
     if (!labelsVisible) return;
-    const target=panel.classList.contains('open') ? inspected : hover;
-    const mobile=stacked();
+    const target=!panel.hidden ? inspected : hover;
     const points=bodies.map(project).filter(Boolean).sort((a,b)=>a.dist-b.dist);
-    // Try both sides of a disk. Reserve all visible bodies, the map controls and placed labels.
+    // Try both sides of each disk, reserving enough room for its neighbors.
     const boxes=points.map(({p,x,y,r})=>[x,y,r*(p.en==='Saturn'?2.2:1),r]);
-    boxes.push([w-154,mapBottom-25,160,27]);
+
     c.save();
-    c.font=(mobile?'12px':'13px')+' "PingFang SC",sans-serif';
+    c.font='11px "Courier New","PingFang SC",monospace';
     c.textBaseline='middle';
     for (const {p,x,y,r,dist} of points) {
       if (p===SUN_DATA || (p===MOON_DATA && target!==p)) continue;
       if (x<0 || x>w || y<mapTop || y>mapBottom) continue;
       if (points.some(q=>q.dist<dist && Math.hypot(q.x-x,q.y-y)<q.r)) continue;
       const active=target===p;
-      const gap=r*(p.en==='Saturn'?1.33:1)+ (mobile?13:21);
+      const gap=r*(p.en==='Saturn'?1.48:1)+16;
       const width=c.measureText(p.name).width/2;
       const side=x>w/2 ? 1 : -1;
       const dirs=[[side,-1],[-side,-1],[side,1],[-side,1]];
       for (const [dx,dy] of dirs) {
-        const tx=x+dx*(width+gap*.5),ty=y+dy*gap;
+        const tx=x+dx*(width+7),ty=y+dy*gap;
         if (tx-width<10 || tx+width>w-10 || ty<mapTop+9 || ty>mapBottom-10) continue;
         if (boxes.some(([cx,cy,rx,ry])=>Math.abs(cx-tx)<rx+width+6 && Math.abs(cy-ty)<ry+12)) continue;
         boxes.push([tx,ty,width,9]);
-        c.strokeStyle=active?gold:'#b0b9c377';
-        c.fillStyle=active?gold:white;
+        const ix=Math.round(tx), iy=Math.round(ty);
+        c.fillStyle=active ? '#c8e4ff' : label;
         c.textAlign='center';
-        c.beginPath();
-        c.moveTo(x,y+dy*(r+4)); c.lineTo(tx-dx*(width+5),ty); c.stroke();
-        c.fillText(p.name,tx,ty);
+        c.fillText(p.name,ix,iy);
+        c.beginPath(); c.arc(ix-dx*(width+5),iy,1.5,0,TAU); c.fill();
         break;
       }
     }
     c.restore();
   }
 
-  function update(now) {
-    if (now>=nextClock) {
-      clock.textContent=new Date().toISOString().slice(11,19);
-      nextClock=now+250;
+  function update() {
+    if (zoomedPlanet || fly || clear) {
+      if (painted) lctx.clearRect(0,0,innerWidth,innerHeight);
+      painted=false;
+      return;
     }
-    bearing(rotY);
-    if (fly) {
-      if (previousPitch!==null) lctx.clearRect(0,0,innerWidth,innerHeight);
-      previousPitch=null;
-    } else if (zoomedPlanet) pitch();
-    else {
-      previousPitch=0;
-      starMap();
-    }
+    painted=true;
+    starMap();
   }
 
   function bind() {
     resize();
     window.addEventListener('resize',resize);
     document.fonts.ready.then(resize);
-    el('archive').onclick=()=>openPanelForZoom(zoomedPlanet);
+    for (const key of Object.keys(menus)) el(key).onclick=()=>toggleMenu(key);
+    el('clear-view').onclick=()=>clearView(true);
+    el('archive').onclick=()=>panel.hidden ? openPanelForZoom(zoomedPlanet) : closePanel();
     function toggle(id,fn) {
       const button=el(id);
       button.onclick=()=>{
@@ -197,14 +138,17 @@ const Instruments = (() => {
     el('plus').onclick=()=>scrollDistance(-targetDist*.20);
     el('minus').onclick=()=>scrollDistance(targetDist*.25);
     function navigate(step) {
-      const from=zoomedPlanet || (panel.classList.contains('open') && inspected) || SUN_DATA;
+      const from=zoomedPlanet || (!panel.hidden && inspected) || SUN_DATA;
       zoomToPlanet(bodies[(bodies.indexOf(from)+step+bodies.length)%bodies.length]);
     }
-    el('previous').onclick=()=>navigate(-1);
-    el('next').onclick=()=>navigate(1);
     window.addEventListener('keydown',e=>{
       if (e.metaKey || e.altKey || e.ctrlKey || !ready) return;
-      if (e.key==='ArrowLeft') navigate(-1);
+      if (e.key==='Escape') {
+        if (restore() || dismiss()) return;
+        if (!panel.hidden) closePanel();
+        else if (zoomedPlanet) zoomOut();
+      } else if (e.key.toLowerCase()==='h' && !e.repeat) clearView(!clear);
+      else if (e.key==='ArrowLeft') navigate(-1);
       else if (e.key==='ArrowRight') navigate(1);
       else if (/^[0-9]$/.test(e.key)) zoomToPlanet(bodies[+e.key]);
     });
@@ -222,9 +166,9 @@ const Instruments = (() => {
     document.addEventListener('fullscreenchange',()=>{
       const on=!!document.fullscreenElement;
       fullscreen.setAttribute('aria-pressed',String(on));
-      fullscreen.title=on?'退出全屏':'全屏';
+      fullscreen.textContent=fullscreen.title=on?'退出全屏':'全屏';
       fullscreen.setAttribute('aria-label',fullscreen.title);
     });
   }
-  return {bind,update,subject,inspect(p){ inspected=p; }};
+  return {bind,update,subject,dismiss,restore,inspect(p){ inspected=p; }};
 })();

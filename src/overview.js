@@ -20,8 +20,8 @@ let rotX = startElevation(), rotY = 0, velX = 0, velY = 0;
 let dragging = false, paused = matchMedia("(prefers-reduced-motion: reduce)").matches, elapsed = 0, ready = false;
 const glow = SolarMaterials.corona();
 
-function startDistance() { return Math.max(93,(stacked()?162:157)*innerHeight/innerWidth); }
-function startElevation() { return stacked() ? .89 : .48; }
+function startDistance() { return Math.max(88,157*innerHeight/innerWidth); }
+function startElevation() { return .375; }
 function resizeAll() {
   const scale = Math.min(devicePixelRatio,1.75);
   renderer.setPixelRatio(scale);
@@ -79,14 +79,14 @@ function particles(positions, colors, size, opacity, attenuate) {
 
 function buildSky() {
   const xyz=[],rgb=[];
-  for (let i=0;i<9500;i++) {
+  for (let i=0;i<13700;i++) {
     const a=Math.random()*TAU, z=Math.random()*2-1;
-    const d=1200*Math.sqrt(1-z*z), b=.16+.84*Math.pow(Math.random(),3);
+    const d=1200*Math.sqrt(1-z*z), b=.23+.77*Math.pow(Math.random(),2);
     xyz.push(d*Math.cos(a),z*1200,d*Math.sin(a));
     if (i%6===0) rgb.push(b,.86*b,.64*b);
     else rgb.push(.64*b,.81*b,b);
   }
-  scene.add(particles(xyz,rgb,1.25,.63,false));
+  scene.add(particles(xyz,rgb,1.05,.73,false));
 }
 
 function orbitalPoint(p, angle, out) {
@@ -121,6 +121,7 @@ function buildOrbits() {
       attribute vec3 slope;
       attribute float edge;
       varying float vEdge;
+      varying float vFade;
       void main(){
         mat4 m = projectionMatrix*modelViewMatrix;
         vec4 p = m*vec4(position,1.);
@@ -129,11 +130,13 @@ function buildOrbits() {
         p.xy += 2.2*vec2(-d.y,d.x)*edge*p.w/viewport;
         gl_Position=p;
         vEdge=edge;
+        vFade=smoothstep(20.,80.,(1.-abs(p.y/p.w))*viewport.y*.5);
       }`,
     fragmentShader:`
       varying float vEdge;
+      varying float vFade;
       void main(){
-        gl_FragColor=vec4(.76,.79,.83,.265*(1.-smoothstep(.0,1.,abs(vEdge))));
+        gl_FragColor=vec4(.04,.68,.65,.275*vFade*(1.-smoothstep(.0,1.,abs(vEdge))));
       }`
   }));
   system.add(orbitLines);
@@ -160,7 +163,7 @@ function buildBelt(parts) {
     const l=.36+.56*Math.random();
     rgb.push(l,l*.92,l*.83);
   }
-  system.add(particles(xyz,rgb,.25,.53,true));
+  system.add(particles(xyz,rgb,.20,.24,true));
 }
 
 function buildSatellites(parts) {
@@ -237,33 +240,7 @@ function buildNavigation() {
     btn.setAttribute('aria-pressed','false');
     btn.setAttribute('aria-keyshortcuts',String(nav.childElementCount));
     btn.setAttribute('aria-label',btn.title);
-    const icon=document.createElement('canvas');
-    icon.width=icon.height=168;
-    const ctx=icon.getContext('2d');
-    ctx.scale(2,2);
-    const img=p.low.userData.body.material.uniforms.albedo.value.image;
-    const r={sun:34,mercury:17,venus:24,earth:25,mars:21,jupiter:33,saturn:20,uranus:26,neptune:25,moon:19}[planetKey(p)];
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(42,42,r,0,TAU);
-    ctx.clip();
-    ctx.drawImage(img,img.width*.34,0,img.width/2,img.height,42-r,42-r,2*r,2*r);
-    const grad=ctx.createRadialGradient(30,30,1,30,31,r*1.48);
-    grad.addColorStop(0,'#ffffff24');
-    grad.addColorStop(.44,'#ffffff00');
-    grad.addColorStop(.77,p===SUN_DATA ? '#ff9b2022' : '#03070d99');
-    grad.addColorStop(1,p.en==='Sun' ? '#ff6000a0' : '#000717ff');
-    ctx.fillStyle=grad;
-    ctx.fillRect(0,0,84,84);
-    ctx.restore();
-    if (p.en==='Saturn') {
-      ctx.strokeStyle='#d5bc8f';
-      ctx.lineWidth=4;
-      ctx.beginPath();ctx.ellipse(42,42,40,9,-.45,-.92,4.06);ctx.stroke();
-    }
-    const label=document.createElement('span');
-    label.textContent=p.name;
-    btn.append(icon,label);
+    btn.textContent=p.name;
     btn.onclick=()=>zoomToPlanet(p);
     nav.append(btn);
   }
@@ -275,17 +252,14 @@ function selectNav(p) {
   for (const btn of document.querySelectorAll('#bodies button')) {
     const active=!!p && btn.dataset.key===planetKey(p);
     btn.setAttribute('aria-pressed',String(active));
-    if (active) btn.scrollIntoView({block:'nearest',inline:'nearest'});
   }
 }
 function openPanel(p) {
-  // Leave the picked object accessible for a second click.
-  const projected=p.mesh.position.clone().project(camera);
-  panel.classList.toggle('left',projected.x>0);
   renderPanel(p,false);
 }
 function resetView() {
   if (!ready) return;
+  Instruments.dismiss();
   if (zoomedPlanet) zoomOut();
   else {
     closePanel();
@@ -295,20 +269,14 @@ function resetView() {
 }
 document.getElementById('panel-close').onclick=closePanel;
 document.getElementById('reset').onclick=resetView;
+document.getElementById('recenter').onclick=resetView;
 document.getElementById('play').onclick=()=>{ paused=!paused; displayPlayback(); };
 function displayPlayback() {
   const button=document.getElementById('play');
   button.setAttribute('aria-pressed',String(paused));
-  button.title=paused?'继续运行':'暂停运行';
+  button.textContent=button.title=paused?'继续运行':'暂停运行';
   button.setAttribute('aria-label',button.title);
 }
-window.addEventListener('keydown',e=>{
-  if (e.key==='Escape') {
-    if (panel.classList.contains('open')) closePanel();
-    else if (zoomedPlanet) zoomOut();
-  }
-});
-
 const raycaster = new THREE.Raycaster();
 const mouse = new THREE.Vector2();
 function getRayHit(x,y) {
@@ -363,6 +331,7 @@ function pointerEnd(e) {
   dragging=pointers.size!==0;
   canvas.style.cursor='grab';
   if (moved || dragging || e.type==='pointercancel') return;
+  if (Instruments.dismiss() || Instruments.restore()) { lastTap=null; return; }
   const p=getRayHit(e.clientX,e.clientY);
   const now=performance.now();
   if (lastTap && now-lastTap.t<360 && Math.hypot(lastTap.x-e.clientX,lastTap.y-e.clientY)<16) {
@@ -371,17 +340,8 @@ function pointerEnd(e) {
     lastTap=null;
   } else {
     lastTap={x:e.clientX,y:e.clientY,t:now,p};
-    if (p && !zoomedPlanet) {
-      if (!stacked()) openPanel(p);
-      else {
-        // The sheet covers the lower part of the map. Wait for a possible second tap.
-        const tap=lastTap;
-        setTimeout(()=>{
-          if (lastTap===tap && !dragging && !zoomedPlanet && !fly) openPanel(p);
-        },360);
-      }
-    }
-    else if (panel.classList.contains('open')) closePanel();
+    if (p && !zoomedPlanet) openPanel(p);
+    else if (!panel.hidden) closePanel();
   }
 }
 canvas.addEventListener('pointerup',pointerEnd);
@@ -416,7 +376,7 @@ function animate(now) {
   SolarMaterials.time.value=elapsed;
   glow.material.opacity=.93+.06*Math.sin(elapsed);
   if (system.visible && step>0) COMETS.forEach(c=>updateComet(c,step*60));
-  Instruments.update(now);
+  Instruments.update();
   renderer.render(scene,camera);
 }
 
@@ -438,7 +398,7 @@ async function init() {
   ready=true;
   setNotice('');
   displayPlayback();
-  const first=bodies.find(p=>planetKey(p)===(location.hash.slice(1) || 'earth'));
+  const first=bodies.find(p=>planetKey(p)===location.hash.slice(1));
   if (first) zoomToPlanet(first,true);
   else selectNav(null);
   last=performance.now();

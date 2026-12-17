@@ -37,15 +37,18 @@ function showModel(p, model) {
   model.userData.portrait.value = portrait;
 }
 
-// Composition is shared by the optical scale and the WebGL camera.
-function stacked() { return innerWidth<=900 && innerHeight>=innerWidth; }
+// The same centered desktop framing applies at every window size.
 function framing() {
-  const w=innerWidth, h=innerHeight;
-  if (stacked()) {
-    return { x:w*.5, y:h*(h<=670 ? .30 : .316), size:Math.min(w*.79,h*(h<=670 ? .368 : .424)) };
-  }
-  return { x:w*(w<950 ? .66 : .632), y:h*.47,
-    size:Math.min(w*(w<950 ? .48 : .52), h*(h<=570 ? .55 : h<740 ? .65 : .688)) };
+  const w=innerWidth,h=innerHeight;
+  const field=zoomedPlanet && !panel.hidden ? w-354 : w;
+  const size=Math.max(64,Math.min(field*.82,h*.76,h-104));
+  return {x:Math.min(w*.5,field-size*.5-12), y:h*.5, size};
+}
+function fitObservation() {
+  if (!zoomedPlanet) return;
+  targetDist=closeDistance(zoomedPlanet);
+  if (fly) fly.target=targetDist;
+  else camDist=targetDist;
 }
 function closeDistance(p) {
   const radius=p.r*(p.en==='Saturn' ? 2.22 : 1);
@@ -60,6 +63,7 @@ function beginFly(distance, x, y, duration) {
 }
 
 function zoomToPlanet(p, instant=false) {
+  Instruments.dismiss();
   if (zoomedPlanet === p) {
     openPanelForZoom(p);
     return;
@@ -105,6 +109,8 @@ function zoomOut() {
   zoomedPlanet = null;
   showModel(departing,departing.low);
   document.body.classList.remove('zoom');
+  Instruments.dismiss();
+  Instruments.subject(null);
   closePanel();
   selectNav(null);
   setNotice('');

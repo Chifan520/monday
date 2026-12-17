@@ -2,96 +2,71 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#06090d">
-<title>Monday · 太阳系导航</title>
-<link rel="stylesheet" href="assets/fonts/instruments.css">
+<meta name="theme-color" content="#000005">
+<title>Solar System 3D</title>
 <link rel="stylesheet" href="src/solar.css">
 </head>
 <body>
 <canvas id="labels" aria-hidden="true"></canvas>
 <header>
-  <div class="brand">
-    <svg viewBox="0 0 52 42" fill="none" aria-hidden="true">
-      <circle cx="26" cy="21" r="16" stroke="currentColor" stroke-width="1.5"/>
-      <path d="M10 23A16 16 0 0 1 39 11Q29 7 19 17Z" fill="currentColor"/>
-      <path d="M11 20C4 25 0 30 6 30C16 30 44 17 48 12C51 8 45 10 42 10.5" stroke="currentColor" stroke-width="1.6"/>
-      <circle cx="41" cy="28" r="3.4" fill="var(--gold)" stroke="var(--space)" stroke-width="1.6"/>
+  <h1>
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true">
+      <circle cx="10" cy="10" r="4"/><path d="M10 1v3m0 12v3M1 10h3m12 0h3M4 4l2 2m8 8 2 2M4 16l2-2m8-8 2-2"/>
     </svg>
-    <strong>MONDAY</strong><h1>太阳系导航</h1>
-  </div>
-  <div id="bearing" title="相机方位角">
-    <canvas id="compass" aria-hidden="true"></canvas>
-    <output id="azimuth" aria-live="off"></output>
-  </div>
-  <div class="actions">
-    <div class="clock"><small>UTC</small><time id="utc"></time></div>
-    <button id="play" title="暂停运行" aria-label="暂停运行" aria-pressed="false">
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.4"/><path class="pause" d="M10 8v8m4-8v8" stroke-width="2"/><path class="resume" d="m10 8 6 4-6 4z" fill="currentColor"/></svg>
-    </button>
-    <button id="fullscreen" title="全屏" aria-label="全屏" aria-pressed="false">
-      <svg viewBox="0 0 24 24"><path class="expand" d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/><path class="collapse" d="M2 8h6V2m8 0v6h6m0 8h-6v6m-8 0v-6H2"/></svg>
-    </button>
-  </div>
+    <span id="target-en">SOLAR SYSTEM · 3D</span>
+  </h1>
+  <span id="target-name" class="near"></span>
 </header>
 <main>
-  <section id="subject" aria-label="天体观测">
-    <div class="category"><i></i><span id="type"></span><span id="ordinal"></span></div>
-    <div class="identity"><h2 id="target-name"></h2><span id="target-en"></span></div>
-    <p id="tagline"></p>
-    <dl id="target-stats"></dl>
-    <div class="subject-actions">
-      <button id="archive" aria-controls="panel" aria-expanded="false">
-        <svg viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5zM9 9h6m-6 4h6m-6 4h3"/></svg>
-        天体档案
-        <svg class="more" viewBox="0 0 20 20"><path d="m8 5 5 5-5 5"/></svg>
-      </button>
-      <button id="companion" hidden></button>
+  <div id="notice" role="status">正在载入星图</div>
+  <aside id="panel" class="window" aria-label="天体档案" inert hidden>
+    <div class="bar">
+      <span class="p-name"></span><span class="p-en"></span>
+      <button id="panel-close" aria-label="关闭档案">×</button>
     </div>
-  </section>
-  <div class="map-tools" role="group" aria-label="全景控制">
-    <button id="orbits" aria-pressed="true" title="显示或隐藏轨道">
-      <svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="11" ry="5" transform="rotate(-32 12 12)"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg>轨道
-    </button>
-    <button id="names" aria-pressed="true" title="显示或隐藏天体名称">
-      <svg viewBox="0 0 24 24"><circle cx="5" cy="17" r="2.5"/><path d="m7 15 6-8h9m-9 4h7"/></svg>标注
-    </button>
-    <div class="scale">
-      <button id="minus" aria-label="缩小星图"><svg viewBox="0 0 20 20"><path d="M4 10h12"/></svg></button>
-      <span id="magnification"></span>
-      <button id="plus" aria-label="放大星图"><svg viewBox="0 0 20 20"><path d="M4 10h12M10 4v12"/></svg></button>
+    <div class="sections" role="group" aria-label="档案内容">
+      <button data-section="description" aria-pressed="true">概况</button>
+      <button data-section="geology" aria-pressed="false">结构</button>
+      <button data-section="stats" aria-pressed="false">数据</button>
+      <button data-section="features" aria-pressed="false">图鉴</button>
     </div>
-  </div>
-  <div id="notice" role="status">星图载入中</div>
+    <div id="panel-scroll" tabindex="0">
+      <div id="panel-body"></div>
+      <section id="feature-panel" aria-label="天体特征" hidden><div id="fp-body"></div></section>
+    </div>
+    <div class="links">
+      <button class="p-subtitle-link" hidden></button>
+      <button class="focus-action">进入近景</button>
+    </div>
+  </aside>
 </main>
-<aside id="panel" aria-label="天体档案" inert>
-  <div class="bar">
-    <span>天体档案</span>
-    <button id="panel-close" aria-label="关闭档案"><svg viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button>
-  </div>
-  <div id="panel-scroll" tabindex="0">
-    <div id="panel-body"></div>
-    <section id="feature-panel" aria-label="天体特征"><h3>特征图鉴</h3><div id="fp-body"></div></section>
-  </div>
-</aside>
 <footer>
-  <button id="reset" aria-label="太阳系全景" title="太阳系全景">
-    <svg viewBox="0 0 44 44">
-      <circle cx="22" cy="22" r="3.5" fill="currentColor" stroke="none"/>
-      <circle cx="22" cy="22" r="10"/>
-      <circle cx="22" cy="22" r="17"/>
-      <circle cx="14" cy="28" r="2.4" fill="currentColor" stroke="none"/>
-      <circle cx="35.5" cy="11.7" r="3" fill="currentColor" stroke="none"/>
-    </svg>
-    <span class="return">全景</span><span class="restore">复位</span>
-  </button>
-  <button class="step" id="previous" title="上一个天体" aria-label="上一个天体">
-    <svg viewBox="0 0 20 20"><path d="m13 3-7 7 7 7"/></svg>
-  </button>
-  <nav id="bodies" aria-label="切换观测天体"></nav>
-  <button class="step" id="next" title="下一个天体" aria-label="下一个天体">
-    <svg viewBox="0 0 20 20"><path d="m7 3 7 7-7 7"/></svg>
-  </button>
+  <div class="hint">
+    <span class="map">拖动旋转　·　滚轮缩放　·　单击查看详情　·　双击进入近景</span>
+    <span class="near">拖动旋转　·　双击空白处或按 Esc 返回</span>
+  </div>
+  <div class="actions">
+    <button id="reset" class="near">返回全景</button>
+    <button id="archive" class="near" aria-controls="panel" aria-expanded="false">天体档案</button>
+    <button id="catalog" aria-controls="bodies" aria-expanded="false">天体目录</button>
+    <button id="settings" aria-controls="options" aria-expanded="false">控制</button>
+  </div>
+  <nav id="bodies" class="window" aria-label="选择天体" hidden></nav>
+  <div id="options" class="window" role="group" aria-label="控制" hidden>
+    <button id="play" aria-pressed="false">暂停运行</button>
+    <div class="map">
+      <button id="recenter">重置视角</button>
+      <button id="orbits" aria-pressed="true">轨道线</button>
+      <button id="names" aria-pressed="true">天体名称</button>
+      <div class="scale">
+        <button id="minus" aria-label="缩小星图">−</button>
+        <span id="magnification">1.00×</span>
+        <button id="plus" aria-label="放大星图">+</button>
+      </div>
+    </div>
+    <button id="clear-view">纯净观测<kbd>H</kbd></button>
+    <button id="fullscreen" aria-pressed="false">全屏</button>
+  </div>
 </footer>
 <script src="libs/three.min.js"></script>
 <script src="libs/GLTFLoader.js"></script>

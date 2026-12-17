@@ -33,7 +33,7 @@ async function measure(browser,root,version,id){
     }
     requestAnimationFrame(log);
   });
-  // The observation screen opens on Earth by default. Benchmark the system map explicitly.
+  // Start on the same map for all revisions, including those with a different default.
   await page.goto(pathToFileURL(path.join(root,'solar-system.html')).href+'#overview',{timeout:90000});
   await page.waitForFunction(()=>window.framesMeasured.length>=12,null,{timeout:60000});
   const init=await page.evaluate(()=>{

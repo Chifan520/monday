@@ -27,7 +27,7 @@ async function settled(page, key) {
   await page.waitForFunction(key => zoomedPlanet && !fly &&
     zoomedPlanet.model.userData.body.name === key && !modelRequests.size, key);
   assert.equal(await page.locator('#target-en').textContent(), key.toUpperCase());
-  assert.equal(await page.locator('#target-stats dd').count(),3);
+  assert.ok(await page.locator('#bodies').isHidden());
   assert.equal(await page.locator('#bodies [aria-pressed=true]').getAttribute('data-key'),key);
   assert.ok(await page.locator('#panel').evaluate(p=>p.inert));
   assert.ok(await page.evaluate(() => detailModels.size <= 3 &&
@@ -35,23 +35,12 @@ async function settled(page, key) {
 }
 async function run(browser) {
   const page = await open(browser, {viewport:{width:1440,height:900}});
-  await settled(page,'earth');
+  assert.ok(await page.evaluate(()=>!zoomedPlanet && !fly && detailModels.size===0 && !modelRequests.size));
+  assert.equal(await page.locator('.window:visible').count(),0);
   await shot(page,'landing');
+  await page.locator('#settings').click();
   await page.locator('#play').click();
   assert.ok(await page.evaluate(()=>paused));
-  await page.locator('#archive').click();
-  assert.equal(await page.locator('.p-en').textContent(),'EARTH');
-  assert.ok(await page.locator('.fp-feature').count() >= 3);
-  await page.keyboard.press('Escape');
-  await settled(page,'earth');
-  await page.locator('#companion').click();
-  await settled(page,'moon');
-  await page.keyboard.press('ArrowRight');
-  await settled(page,'sun');
-  await page.keyboard.press('3');
-  await settled(page,'earth');
-  await page.locator('#reset').click();
-  await page.waitForFunction(()=>!fly && !zoomedPlanet);
   for (const id of ['orbits','names']) {
     const control=page.locator('#'+id);
     await control.click();
@@ -64,7 +53,11 @@ async function run(browser) {
   await page.waitForFunction(()=>camDist<startDistance()-.3);
   await page.locator('#minus').click();
   await page.waitForFunction(()=>Math.abs(camDist-startDistance())<.1);
-  await shot(page, 'overview');
+  await page.locator('#clear-view').click();
+  assert.ok(await page.evaluate(()=>!orbitLines.visible));
+  await page.keyboard.press('Escape');
+  assert.ok(await page.evaluate(()=>orbitLines.visible));
+  await shot(page,'overview');
   const earth = await page.evaluate(() => {
     const p=planetMeshes.find(p=>p.en==='Earth').mesh.position.clone().project(camera);
     return {x:(1+p.x)*innerWidth/2,y:(1-p.y)*innerHeight/2};
@@ -79,11 +72,16 @@ async function run(browser) {
   await settled(page, 'earth');
   await shot(page, 'earth');
   await page.locator('#archive').click();
+  await page.locator('[data-section=stats]').click();
+  assert.equal(await page.locator('.p-stat').count(),6);
+  await page.locator('[data-section=features]').click();
+  assert.ok(await page.locator('.fp-feature').count()>=3);
   await page.locator('.p-subtitle-link').click();
   await settled(page, 'moon');
   assert.ok(await page.evaluate(() => camera.position.distanceTo(MOON_DATA.mesh.position)>MOON_DATA.r));
   await shot(page, 'moon');
-  await page.locator('#companion').click();
+  await page.locator('#archive').click();
+  await page.locator('.p-subtitle-link').click();
   await settled(page, 'earth');
   await page.mouse.dblclick(345,76);
   await page.waitForFunction(()=>!zoomedPlanet && !fly);
@@ -93,18 +91,24 @@ async function run(browser) {
   await page.mouse.up();
   await page.mouse.wheel(0,80);
   await page.waitForFunction(()=>rotY!==0 && targetDist>startDistance());
-  assert.notEqual(await page.locator('#azimuth').textContent(),'000°');
-  await page.locator('#reset').click();
+  await page.locator('#settings').click();
+  await page.locator('#recenter').click();
   await page.waitForFunction(()=>!fly);
   for (const key of ['sun','mercury','venus','mars','jupiter','saturn','uranus','neptune']) {
+    await page.locator('#catalog').click();
     await page.locator('#bodies [data-key='+key+']').click();
     await settled(page,key);
     await shot(page,key);
     await page.locator('#archive').click();
     assert.equal(await page.locator('.p-en').textContent(),key.toUpperCase());
+    await page.locator('[data-section=features]').click();
     assert.ok(await page.locator('.fp-feature').count() >= 3);
     await page.locator('#panel-close').click();
   }
+  await page.keyboard.press('3');
+  await settled(page,'earth');
+  await page.keyboard.press('ArrowRight');
+  await settled(page,'mars');
   await page.evaluate(() => {
     for (const key of ['earth','mercury','sun','saturn','earth','moon'])
       zoomToPlanet(bodies.find(p=>planetKey(p)===key));
@@ -113,24 +117,23 @@ async function run(browser) {
   await page.keyboard.press('Escape');
   await page.waitForFunction(()=>!fly && !zoomedPlanet && !departing);
   assert.ok(await page.evaluate(()=>bodies.every(p=>p.model===p.low && p.mesh.visible)));
+  await page.keyboard.press('3');
+  await settled(page,'earth');
+  await page.locator('#archive').click();
+  for (const [width,height] of [[1280,720],[1366,768],[1440,900],[1920,1080],[1024,768]]) {
+    await page.setViewportSize({width,height});
+    await page.waitForFunction(()=>{
+      const r=panel.getBoundingClientRect(), {x,y,size}=framing();
+      return r.left>x+size/2 && r.right<innerWidth && r.top>0 && r.bottom<innerHeight &&
+        r.width<=302 && r.height<=innerHeight*.46 && x>size/2 && y>size/2;
+    });
+  }
+  await page.locator('#panel-close').click();
+  await page.locator('#reset').click();
+  await page.waitForFunction(()=>!zoomedPlanet && !fly);
   await page.close();
-  const mobile = await open(browser,{viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:2});
-  await settled(mobile,'earth');
-  await mobile.locator('#reset').tap();
-  await mobile.waitForFunction(()=>!zoomedPlanet && !fly);
-  await shot(mobile,'mobile-overview');
-  await mobile.locator('#bodies [data-key=earth]').tap();
-  await settled(mobile,'earth');
-  await shot(mobile,'mobile-earth');
-  await mobile.locator('#archive').tap();
-  assert.ok(await mobile.locator('#panel-scroll #fp-body').isVisible());
-  await mobile.locator('.p-subtitle-link').tap();
-  await settled(mobile,'moon');
-  await mobile.locator('#reset').tap();
-  await mobile.waitForFunction(()=>!zoomedPlanet && !fly);
-  await mobile.close();
   assert.deepEqual(errors,[]);
-  console.log('PASS: offline, Earth landing, archive, 10 close-ups, cache, Earth/Moon, picking, drag, wheel, reset, keyboard, layers, touch, no JS or WebGL errors.');
+  console.log('PASS: offline, overview landing, compact panels, clear view, archive, 10 close-ups, cache, Earth/Moon, picking, drag, wheel, reset, keyboard, layers, desktop windows, no JS or WebGL errors.');
 }
 (async () => {
   const browser = await chromium.launch({ headless:true });

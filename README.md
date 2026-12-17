@@ -1,18 +1,17 @@
 # monday · 太阳系导航
 
-[打开太阳系导航](solar-system.html)　[查看全景](solar-system.html#overview)　[查看基准图](doc/design/reference/earth.png)
+[打开太阳系导航](solar-system.html)　[查看土星](solar-system.html#saturn)　[查看全景基准图](doc/design/reference/overview.png)
 
-monday 是一套离线太阳系互动星图。Blender 负责天体建模和贴图，Three.js r128 负责光照、相机和轨道运动。双击 `solar-system.html` 即可在支持 WebGL 的浏览器里观测太阳、八颗行星与月球。浏览网页无需运行 Blender、MCP、Node 或后端服务。
+monday 是一套面向 PC 的离线太阳系互动星图。Blender 负责天体建模和贴图，Three.js r128 负责光照、相机和轨道运动。双击 `solar-system.html` 即可在支持 WebGL 的浏览器里观测太阳、八颗行星与月球。浏览网页无需运行 Blender、MCP、Node 或后端服务。
 
-![地球观测画面](doc/design/reference/earth.png)
+![PC 默认全景](doc/design/reference/overview.png)
 
 ## 使用
 
-- 默认从地球近景开始。拖动环视，顶部刻度显示方位角，球面侧边的弧尺显示俯仰。右上角可暂停和全屏。UTC 取自系统时间。
-- 点击底部天体、按左右方向键或数字 0–9 切换目标。手机可横向滑动天体列表。点击“天体档案”展开资料和图鉴，地球与月球可相互跳转。
-- 点左下角“全景”或双击空白处返回星图。全景里可滚轮缩放、双指捏合，单击天体打开档案，双击进入近景。可分别开关轨道和标注。点“复位”恢复初始视角。
-- Esc 优先关闭档案，再按一次返回全景。开启系统的减少动态效果选项后，星图从暂停状态开始，切换镜头不做飞行动画。
-- 打开文件时，可在地址末尾使用 `#overview` 直接进入全景，或通过 `#saturn` 等英文名指定起始天体。
+- 打开页面即是太阳系全景。拖动旋转，滚轮缩放，单击天体打开小档案，双击进入近景。页面只维护一套桌面布局。
+- 右下角“天体目录”可直接选择近景。左右方向键切换目标，数字 0–9 分别对应太阳、八颗行星和月球。也可以在地址末尾加 `#saturn` 等英文名直接定位。
+- “天体档案”提供概况、结构、数据和图鉴。地球和月球可以从档案相互跳转。按 Esc 先关闭菜单或档案，再按一次返回全景。近景也可双击空白处返回。
+- “控制”中可暂停、重置全景视角、开关轨道和名称或进入全屏。按 H 隐藏界面和轨道，再按 H、Esc 或单击画面恢复。系统开启减少动态效果时，星图从暂停状态开始，镜头直接切换。
 
 天体显示尺寸、相位、光照、地表起伏和运动速度经过科普演示调整。相机角度基于演示场景，画面不提供实时星历。
 
@@ -24,11 +23,11 @@ monday 是一套离线太阳系互动星图。Blender 负责天体建模和贴�
 | [网页资源](assets/solar/) | 全景模型、按需载入的 10 个近景包和星空贴图。脚本封装让本地文件可离线运行 |
 | [资源加载](src/core/assets.js) · [材质](src/core/textures.js) | GLB 解析和回收、昼夜交界、城市灯光、云层、大气和环系 |
 | [全景](src/overview.js) · [近景](src/zoom.js) | 轨道、实例化小行星、交互、相机跟随和最近三个高清模型的缓存 |
-| [观测仪表](src/instruments.js) · [样式](src/solar.css) | 方位角、俯仰、目标读数、标注和跨屏布局 |
+| [交互](src/instruments.js) · [样式](src/solar.css) | 天体标注、目录、视图控制和桌面布局 |
 | [天体资料](src/core/data.js) · [图鉴](src/planets/) · [档案](src/panels/) | 天体参数、中文说明与插画 |
 | [验证工具](tools/) | 离线功能测试、固定视角截图对比和性能测试 |
 
-模型源文件和网页分发包在同一个 Git 仓库中。首次打开时会先加载全景包和目标天体的近景包。高清包加载失败时保留低精度模型并提示。
+模型源文件和网页分发包在同一个 Git 仓库中。默认只加载全景包，进入近景时按需加载对应的高清模型。高清包加载失败时保留低精度模型并提示。
 
 ## 维护入口
 
@@ -39,7 +38,7 @@ monday 是一套离线太阳系互动星图。Blender 负责天体建模和贴�
 
 ## 来源与许可
 
-天体、星空、云层和环系贴图来自 [Solar System Scope / INOVE](https://www.solarsystemscope.com/textures/)，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。贴图经过缩放、球面映射、通道转换和展示调色。Three.js r128 和同版本 GLTFLoader 采用 [MIT 许可](libs/THREE-LICENSE.txt)。页面内嵌的 [Instrument Sans](assets/fonts/InstrumentSans-OFL.txt) 和 [DM Mono](assets/fonts/DMMono-OFL.txt) 采用 SIL OFL 1.1。
+天体、星空、云层和环系贴图来自 [Solar System Scope / INOVE](https://www.solarsystemscope.com/textures/)，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。贴图经过缩放、球面映射、通道转换和展示调色。Three.js r128 和同版本 GLTFLoader 采用 [MIT 许可](libs/THREE-LICENSE.txt)。界面使用本机系统字体。
 
 ## 独立实验
 
