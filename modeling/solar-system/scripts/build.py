@@ -3,6 +3,7 @@ import math
 import random
 import sys
 from pathlib import Path
+from runpy import run_path
 import bpy
 import numpy as np
 from mathutils import Vector
@@ -268,6 +269,7 @@ for area in bpy.context.screen.areas:
         view.shading.light='STUDIO'
 bpy.ops.object.select_all(action='DESELECT')
 bpy.context.view_layer.objects.active=None
+run_path(str(ROOT / 'scripts' / 'animate.py'))['animate'](scene)
 bpy.ops.file.pack_all()
 for im in bpy.data.images:
     if im.packed_file:

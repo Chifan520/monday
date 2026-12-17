@@ -22,6 +22,12 @@ for group in scene.collection.children:
     bpy.ops.object.select_all(action='DESELECT')
     for part in group.objects:
         part.select_set(True)
+        # Remove atlas playback only in this background process. The browser
+        # animates the rest meshes on its own clock, including after a pause.
+        part.animation_data_clear()
+        for modifier in list(part.modifiers):
+            if modifier.name.startswith("Atlas · "):
+                part.modifiers.remove(modifier)
         part.location = part.rotation_euler = (0,0,0)
         part.scale = (1,1,1)
     bpy.context.view_layer.update()

@@ -55,7 +55,7 @@ const SolarAssets = (() => {
   function release(model) {
     const resources = new Set();
     model.traverse(node => {
-      if (!node.isMesh) return;
+      if (!node.isMesh && !node.isPoints) return;
       resources.add(node.geometry);
       resources.add(node.material);
       for (const u of Object.values(node.material.uniforms || {})) {

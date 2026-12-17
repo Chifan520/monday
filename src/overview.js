@@ -369,9 +369,6 @@ function animate(now) {
     p.mesh.visible=system.visible || p===zoomedPlanet || p===departing;
     if (!p.mesh.visible) continue;
     p.axis.rotation.y+=step*(p===zoomedPlanet ? .037 : .08);
-    const {clouds,arcs}=p.model.userData;
-    if (clouds) clouds.rotation.y+=.018*step;
-    if (arcs) arcs.material.opacity=.42+.13*Math.sin(elapsed*1.5);
   }
   SolarMaterials.time.value=elapsed;
   glow.material.opacity=.93+.06*Math.sin(elapsed);
