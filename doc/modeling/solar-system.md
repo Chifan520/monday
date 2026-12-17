@@ -1,0 +1,30 @@
+# Solar System · 太阳系天体模型
+
+用 Blender 5.3.1 打开 [SolarSystem.blend](../../modeling/solar-system/SolarSystem.blend)。主场景按相机取景排列，方便检查模型和材质。按 F12 可渲染全套天体。25 张模型贴图已打包，直接打开工程无需联网。
+
+## 编辑和导出
+
+- 10 个近景集合按英文名命名。地球包含地表和独立云层，土星包含独立的分带环，太阳包含一组日珥网格。水星、月球和火星有示意性起伏，陨坑与山岳不属于实测高程。
+- `overview` 集合默认隐藏，包含低精度天体、土星环和三种不规则岩石。编辑近景后如需同步全景，请一并修改对应的 `_low` 网格。
+- 请保留集合名、对象名和材质贴图槽。网页使用物体局部坐标，以行星赤道半径为 1。场景中位置、旋转和缩放用于排版，导出不会携带这三项。需要修改形状时请进编辑模式调整网格。
+- 从 monday 根目录执行下列命令。导出脚本读取已保存的工程，原生 GLB 写入 `modeling/solar-system/exports/`，同时更新 `assets/solar/` 下的本地网页资源。仅导出 GLB 时去掉最后的 `--` 和目录参数即可。
+
+```sh
+MODEL=modeling/solar-system
+BLENDER=/Applications/Blender.app/Contents/MacOS/Blender
+"$BLENDER" -b --factory-startup --disable-autoexec --python-exit-code 1 "$MODEL/SolarSystem.blend" -P "$MODEL/scripts/export_web.py" -- "$PWD/assets/solar"
+```
+
+## 重建和版本管理
+
+`scripts/build.py` 用于从原始贴图重新生成初版模型。日常编辑只需要上面的导出命令。默认遇到同名工程会停止，显式传入 `-- --replace` 会覆盖保存的模型和手工修改。重新建模前请保留 Git 提交。
+
+```sh
+"$BLENDER" -b --factory-startup --disable-autoexec --python-exit-code 1 -P "$MODEL/scripts/build.py"
+```
+
+monday 统一跟踪 Blender 工程、脚本、原始贴图和网页资源。缓存、自动备份与可重新生成的 GLB 目录已忽略。建模仓库迁入前的提交为 `b60a4b7`。路径由脚本自身的位置推导，整体移动仓库后仍可使用。
+
+## 署名
+
+天体、星空、云层与土星环等贴图由 [Solar System Scope / INOVE](https://www.solarsystemscope.com/textures/) 提供，依据 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 使用。原始 2K 文件位于 `textures/`。模型使用了缩放、UV 映射、透明度与材质通道转换，并调整了展示色彩。用于科普可视化，颜色、表面起伏、尺寸和排布均经过艺术处理。

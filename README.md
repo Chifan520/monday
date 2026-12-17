@@ -10,7 +10,7 @@
 
 ## 模型和显示
 
-Blender 源工程位于同级开发目录下的独立仓库 `../3D/solar_system`，文件为 `SolarSystem.blend`，本次导出对应提交 `b60a4b7`。当前仓库已包含完整网页资源，可以独立运行。
+[Blender 源工程](modeling/solar-system/SolarSystem.blend)、脚本、输入贴图和网页分发资源由同一个 Git 仓库管理。编辑、导出与重建步骤见[建模说明](doc/modeling/solar-system.md)。
 
 | 位置 | 内容 |
 | --- | --- |
@@ -26,15 +26,6 @@ Blender 源工程位于同级开发目录下的独立仓库 `../3D/solar_system`
 模型包采用 Base64 脚本封装，支持浏览器从本地文件加载。所有分发资源合计约 18 MiB，全景模型包约 544 KiB，背景星空约 246 KiB。首屏无需解析近景。加载高清模型失败时保留全景模型并显示提示。
 
 天体显示尺寸、相位、光照和轨道速度为科普演示调整。近景采用固定摄影布光，部分地表起伏和太阳日珥为艺术化示意。公转和自转不对应实时星历。
-
-## 从 Blender 同步资源
-
-编辑并保存独立仓库中的工程，在本仓库根目录执行以下命令。导出工具读取已保存模型，保留手工编辑。建模脚本的重新生成操作另见 Blender 仓库的 README。
-
-```sh
-/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --disable-autoexec --python-exit-code 1 \
-  ../3D/solar_system/SolarSystem.blend -P ../3D/solar_system/scripts/export_web.py -- "$PWD/assets/solar"
-```
 
 ## 测试
 
