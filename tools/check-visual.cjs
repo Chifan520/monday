@@ -12,6 +12,7 @@ const output = fs.mkdtempSync(path.join(os.tmpdir(),'monday-visual-'));
 const capture = process.argv.includes('--capture');
 const cases = [
   ['overview',1440,900,''],
+  ['sun',1440,900,'#sun'],
   ['earth',1440,900,''],
   ['saturn',1440,900,'#saturn'],
   ['desktop-wide',1920,1080,''],
@@ -76,7 +77,7 @@ async function check(browser,[name,width,height,hash]) {
       else await page.mouse.dblclick(x,y);
     }
     await page.mouse.move(1,1);
-    const near=name==='earth' || name==='saturn';
+    const near=name==='sun' || name==='earth' || name==='saturn';
     const details=near || name==='archive';
     await page.waitForFunction(({near,details})=>!fly && !modelRequests.size && notice.hidden &&
       !!zoomedPlanet===near && panel.classList.contains('open')===details &&

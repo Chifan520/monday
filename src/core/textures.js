@@ -31,14 +31,20 @@ const SolarMaterials = (() => {
   const header = `
     varying vec2 vUv;
     varying vec3 vN, vEye, vLight, vOffset;
-    uniform sampler2D albedo;
+    uniform sampler2D albedo, overviewMap;
     uniform vec3 air;
-    uniform float time;
+    uniform float time, detail, visibility;
+    // Both LODs run the same program. At the ends of the blend only one
+    // texture is sampled. The wide map stays resident during the transition.
+    vec4 surface(vec2 uv) {
+      if (detail<=0.) return texture2D(overviewMap,uv);
+      vec4 fine=texture2D(albedo,uv);
+      if (detail>=1.) return fine;
+      return mix(texture2D(overviewMap,uv),fine,detail);
+    }
   `;
   const globe = header + `
-    #ifdef DETAIL
-      ${SolarDynamics.field}
-    #endif
+    ${SolarDynamics.field}
     #ifdef GAS
       ${SolarDynamics.gas}
     #endif
@@ -50,7 +56,7 @@ const SolarMaterials = (() => {
       uniform sampler2D ringMap;
     #endif
     #ifdef EARTH
-      uniform sampler2D cities, terrain, roughness, cloudMap;
+      uniform sampler2D cities, cloudMap, wideCities, wideClouds, terrain, roughness;
     #endif
     void main() {
       vec3 n = normalize(vN);
@@ -59,7 +65,7 @@ const SolarMaterials = (() => {
       #ifdef GAS
         vec3 tex=atmosphereMap(vUv);
       #else
-        vec3 tex = texture2D(albedo,vUv).rgb;
+        vec3 tex = surface(vUv).rgb;
       #endif
       #ifdef ROCK
         n=relief(n,tex);
@@ -72,9 +78,11 @@ const SolarMaterials = (() => {
         #endif
       #endif
       #ifdef EARTH
-        vec3 slope = texture2D(terrain,vUv).rgb*2.-1.;
-        vec3 right = normalize(cross(dFdy(vEye),n)*dFdx(vUv.x) + cross(n,dFdx(vEye))*dFdy(vUv.x));
-        n = normalize(n + (right*slope.x + cross(n,right)*slope.y)*.32);
+        if (detail>0.) {
+          vec3 slope = texture2D(terrain,vUv).rgb*2.-1.;
+          vec3 right = normalize(cross(dFdy(vEye),n)*dFdx(vUv.x) + cross(n,dFdx(vEye))*dFdy(vUv.x));
+          n = normalize(n + (right*slope.x + cross(n,right)*slope.y)*(.32*detail));
+        }
       #endif
       float mu = dot(n,l);
       float day = smoothstep(-.085,.15,mu);
@@ -89,42 +97,40 @@ const SolarMaterials = (() => {
         float shadow=texture2D(ringMap,vec2(clamp(u,.0,1.),.5)).a;
         if (t>0. && u>0. && u<.983 && (u<.683 || u>.704)) color*=1.-.52*shadow*day;
       #endif
+      color += air * (rim*.43 + .026) * (.13 + day);
+      color += vec3(.01,.015,.025)*(1.-day);
       #ifdef EARTH
-        float water = smoothstep(.1,.8,1.-texture2D(roughness,vUv).g) * smoothstep(.0,.22,tex.b-tex.r);
-        float spec = pow(max(0.,dot(reflect(-l,n),v)),62.);
-        // Cold skylight on the continents, warm lights on the night side.
-        float land = dot(tex,vec3(.26,.60,.14));
-        vec3 ground = mix(tex,vec3(land),.29)*vec3(.85,.93,1.02);
-        color = ground*(.038+day*(.055+.94*pow(max(0.,mu),.72)));
-        float shade=texture2D(cloudMap,wind(vUv)+vec2(-.002,.002)).a;
-        color *= 1.-.39*shade*day;
-        color += vec3(.63,.73,.85)*spec*water*day;
-        vec3 night = texture2D(cities,vUv).rgb;
-        color += (1.-day)*night*vec3(1.94,1.56,1.12);
-        color += vec3(.005,.012,.026)*(1.-day);
-        color += (air*vec3(.85,.89,.94)+vec3(.32,.22,.07)*rim)*rim*(.07+day*.95);
-      #else
-        color += air * (rim*.43 + .026) * (.13 + day);
-        color += vec3(.01,.015,.025)*(1.-day);
+        vec2 uv=wind(vUv);
+        if (detail<1.) {
+          float shade=texture2D(wideClouds,uv+vec2(-.013,.009)).a;
+          color*=1.-.42*shade*day;
+          vec3 lights=max(vec3(.0),texture2D(wideCities,vUv).rgb-.036);
+          color+=lights*vec3(3.2,2.48,1.45)*(1.-day);
+          color+=air*rim*(.18+.42*day);
+        }
+        if (detail>0.) {
+          float water=smoothstep(.1,.8,1.-texture2D(roughness,vUv).g)*smoothstep(.0,.22,tex.b-tex.r);
+          float spec=pow(max(0.,dot(reflect(-l,n),v)),62.);
+          float land=dot(tex,vec3(.26,.60,.14));
+          vec3 ground=mix(tex,vec3(land),.29)*vec3(.85,.93,1.02);
+          vec3 fine=ground*(.038+day*(.055+.94*pow(max(0.,mu),.72)));
+          float shade=texture2D(cloudMap,uv+vec2(-.002,.002)).a;
+          fine*=1.-.39*shade*day;
+          fine+=vec3(.63,.73,.85)*spec*water*day;
+          fine+=(1.-day)*texture2D(cities,vUv).rgb*vec3(1.94,1.56,1.12);
+          fine+=vec3(.005,.012,.026)*(1.-day);
+          fine+=(air*vec3(.85,.89,.94)+vec3(.32,.22,.07)*rim)*rim*(.07+day*.95);
+          color=mix(color,fine,detail);
+        }
       #endif
-      gl_FragColor = vec4(color,1.);
+      gl_FragColor = vec4(color,1.)*visibility;
     }`;
   const sun = header + `
-    #ifdef DETAIL
-      ${SolarDynamics.field}
-      ${SolarDynamics.solar}
-    #endif
+    ${SolarDynamics.field}
+    ${SolarDynamics.solar}
     void main() {
       float limb = clamp(dot(normalize(vEye),normalize(vN)),0.,1.);
-      #ifdef DETAIL
-        gl_FragColor=vec4(photosphere(vUv,limb),1.);
-      #else
-        vec3 c = texture2D(albedo,vUv).rgb;
-        float detail = texture2D(albedo, vUv*vec2(3.,2.) + vec2(.003*time,0.)).g;
-        float x = clamp(c.g*1.20 + .39*detail - .27,0.,1.);
-        vec3 hot = mix(vec3(.96,.20,.015),vec3(1.,.96,.64),x);
-        gl_FragColor = vec4(hot * (.8+.2*sqrt(limb)) + vec3(.15,.19,.055)*pow(1.-limb,5.),1.);
-      #endif
+      gl_FragColor=vec4(photosphere(vUv,limb),1.)*visibility;
     }`;
   const rings = header + `
     void main() {
@@ -133,20 +139,21 @@ const SolarMaterials = (() => {
       float along = max(0.,-dot(vOffset,l));
       float light = smoothstep(.91,1.04,length(vOffset+along*l));
       vec3 dust = pow(t.rgb, vec3(.69))*vec3(1.29,1.17,.96);
-      gl_FragColor = vec4(dust * (.13+.87*light),min(1.,t.a*1.15));
+      gl_FragColor = vec4(dust * (.13+.87*light),min(1.,t.a*1.15)*visibility);
     }`;
   const clouds = header + `
     ${SolarDynamics.field}
     void main() {
       vec2 uv=wind(vUv);
-      float density = texture2D(albedo,uv).a;
+      float density = surface(uv).a;
       float day = smoothstep(-.12,.5,dot(normalize(vN),normalize(vLight)));
       vec3 cloud = vec3(.94,.97,1.)*(.035+.96*day);
       // Diffuse light inside isolated storm cells, masked by the cloud texture.
       float cell=sin(uv.x*75.39822+uv.y*28.)*sin(uv.y*54.-uv.x*18.84956);
       float flash=pow(.5+.5*sin(time*3.6+uv.x*43.98230+uv.y*49.),22.);
-      cloud+=vec3(.37,.59,1.)*smoothstep(.78,.995,cell)*flash*(1.-day);
-      gl_FragColor = vec4(cloud, (.56+.41*day)*density);
+      cloud+=vec3(.09,.16,.27)*(1.-day)*(1.-detail);
+      cloud+=vec3(.37,.59,1.)*smoothstep(mix(.28,.78,detail),.995,cell)*flash*(1.-day);
+      gl_FragColor = vec4(cloud, (.56+.41*day)*density*visibility);
     }`;
   const atmosphere = header + `
     void main() {
@@ -168,41 +175,47 @@ const SolarMaterials = (() => {
       float bright = smoothstep(-.45,.46,dot(normalize(vN),normalize(vLight)));
       gl_FragColor=vec4(air, (.09+.91*bright)*(.58-.58*pow(fresnel,3.)));
       #endif
+      gl_FragColor.a*=detail;
     }`;
   const tint = {earth:0x459cff, venus:0xe4ab55, mars:0xbe7142, jupiter:0xab8252,
     saturn:0xdcb779, uranus:0x58c6c7, neptune:0x4c85f7};
   const time = {value:0};
+  // Close-ups borrow these resident resources while blending in finer maps.
+  const noiseMap = {value:SolarDynamics.noiseMap(),shared:true};
 
-  function model(key, meshes, high) {
+  function model(key, meshes, overview) {
+    const high = !!overview;
     const suffix = high ? '' : '_low';
     const body = meshes[key+suffix];
     const group = new THREE.Group();
     const portrait = {value:0};
+    const detail = {value:0};
+    const visibility = {value:1};
+    const layers = {portrait,detail,visibility,time};
     const air = {value:new THREE.Color(tint[key] || 0)};
-    const gas = high && ['jupiter','saturn','neptune','uranus','venus'].includes(key);
-    const rock = high && ['mercury','moon','mars'].includes(key);
-    const noiseMap = {value:high && (gas || key==='sun' || key==='mars') ? SolarDynamics.noiseMap() : null};
-    // Put the mapped storms on the sunlit side without touching the camera.
-    if (high && key==='jupiter') group.rotation.y=-.47;
-    if (high && key==='neptune') group.rotation.y=-.74;
+    const gas = ['jupiter','saturn','neptune','uranus','venus'].includes(key);
+    const rock = ['mercury','moon','mars'].includes(key);
     function shade(mesh, fragment, options) {
       const base = mesh.material;
-      const uniforms = {portrait, time, air, noiseMap, albedo:{value:base.map}};
+      const uniforms = {...layers,air,noiseMap,albedo:{value:base.map}};
+      const wide=high ? overview.getObjectByName(mesh.name+'_low').material.uniforms : uniforms;
+      uniforms.overviewMap={value:wide.albedo.value,shared:true};
       const defines = {};
       if (key==='earth') defines.BLUE_PLANET=1;
-      if (high && mesh===body) {
-        defines.DETAIL=1;
+      if (mesh===body) {
         defines[key.toUpperCase()]=1;
         if (gas) defines.GAS=1;
         if (rock) defines.ROCK=1;
-        if (key==='saturn') uniforms.ringMap={value:meshes.rings.material.map};
+        if (key==='saturn') uniforms.ringMap={value:meshes['rings'+suffix].material.map};
       }
-      const earth = fragment === globe && key === 'earth' && high;
+      const earth = fragment === globe && key === 'earth';
       if (earth) {
         uniforms.cities = {value:base.emissiveMap};
+        uniforms.cloudMap = {value:meshes['clouds'+suffix].material.map};
+        uniforms.wideCities={value:wide.cities.value,shared:true};
+        uniforms.wideClouds={value:wide.cloudMap.value,shared:true};
         uniforms.terrain = {value:base.normalMap};
         uniforms.roughness = {value:base.roughnessMap};
-        uniforms.cloudMap = {value:meshes.clouds.material.map};
       }
       mesh.material = new THREE.ShaderMaterial({
         uniforms, vertexShader:vertex, fragmentShader:fragment,
@@ -212,30 +225,30 @@ const SolarMaterials = (() => {
       group.add(mesh);
     }
     shade(body, key==='sun' ? sun : globe);
-    group.userData = {body, portrait};
+    group.userData = {body, ...layers};
     const translucent = {transparent:true, depthWrite:false};
     if (key==='saturn') {
       if (high) meshes.rings.material.map.anisotropy=4;
       shade(meshes['rings'+suffix], rings, {...translucent,side:THREE.DoubleSide});
-      if (high) group.add(SolarDynamics.ice(time));
+      group.add(SolarDynamics.ice(layers,high));
     }
-    if (high && key==='earth') {
-      shade(meshes.clouds, clouds, translucent);
-      group.add(SolarDynamics.aurora(time));
+    if (key==='earth') {
+      shade(meshes['clouds'+suffix], clouds, translucent);
+      group.add(SolarDynamics.aurora(layers,high));
     }
-    if (high && key==='sun') {
-      SolarDynamics.prominences(meshes.prominences,time);
-      const rim=new THREE.Mesh(body.geometry,new THREE.ShaderMaterial({
-        uniforms:{time,portrait,noiseMap},vertexShader:vertex,
+    if (key==='sun') {
+      const arcs=meshes['prominences'+suffix];
+      SolarDynamics.prominences(arcs,layers,high);
+      const rim=new THREE.Mesh(new THREE.RingGeometry(.99,1.26,192),new THREE.ShaderMaterial({
+        uniforms:{...layers,noiseMap},vertexShader:SolarDynamics.coronaVertex,
         fragmentShader:header+SolarDynamics.field+SolarDynamics.corona,
-        ...translucent,side:THREE.BackSide,blending:THREE.AdditiveBlending
+        ...translucent,blending:THREE.AdditiveBlending,premultipliedAlpha:true
       }));
-      rim.scale.setScalar(1.26);
-      group.add(meshes.prominences,rim);
+      group.add(arcs,rim);
     }
     if (high && tint[key]) {
       const shell = new THREE.Mesh(body.geometry, new THREE.ShaderMaterial({
-        uniforms:{air,portrait}, vertexShader:vertex, fragmentShader:atmosphere, ...translucent,
+        uniforms:{air,portrait,detail}, vertexShader:vertex, fragmentShader:atmosphere, ...translucent,
         defines:key==='earth' ? {BLUE_PLANET:1} : {},
         side:THREE.BackSide, blending:key==='earth' ? THREE.NormalBlending : THREE.AdditiveBlending
       }));
@@ -257,7 +270,7 @@ const SolarMaterials = (() => {
     ctx.fillStyle=g;
     ctx.fillRect(0,0,512,512);
     return new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),
-      transparent:true, depthWrite:false, blending:THREE.AdditiveBlending}));
+      ...SolarDynamics.emission}));
   }
   return {model,corona,time};
 })();

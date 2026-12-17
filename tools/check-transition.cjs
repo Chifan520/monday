@@ -1,0 +1,130 @@
+// Exercise the real frame loop, including cold loads, the reverse flight and
+// an interrupted transition. No screenshot reads during the timing samples.
+const {chromium}=require('playwright');
+const {pathToFileURL}=require('node:url');
+const path=require('node:path');
+const assert=require('node:assert/strict');
+
+async function run(browser) {
+  const page=await browser.newPage({
+    viewport:{width:1280,height:800},deviceScaleFactor:2,reducedMotion:'no-preference'
+  });
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',m=>{if (m.type()==='error') errors.push(m.text());});
+  page.on('request',r=>{if (/^https?:/.test(r.url())) errors.push(r.url());});
+  await page.context().setOffline(true);
+  await page.goto(pathToFileURL(path.resolve(__dirname,'../solar-system.html')).href+'#overview');
+  await page.waitForFunction(()=>ready && !fly);
+  const start=await page.evaluate(()=>{
+    document.getElementById('play').click();
+    return [camDist,rotX,rotY,camera.fov,canvas.width,canvas.height];
+  });
+  assert.deepEqual(start,[98.125,.375,0,45,2240,1400]);
+
+  for(const key of ['sun','earth','jupiter','sun']) {
+    const runs=await page.evaluate(async key=>{
+      const p=bodies.find(b=>planetKey(b)===key);
+      const frame=()=>new Promise(requestAnimationFrame);
+      const home=camDist, phase=p.axis.rotation.y;
+      const near=closeDistance(p);
+      const results=[];
+      for (const entering of [true,false]) {
+        for(let i=0;i<4;i++) await frame();
+        const frames=[];
+        const snapshot=(dt)=>({
+          dt, amount:portrait, detail:p.model.userData.detail.value,
+          angle:p.axis.rotation.y+p.model.rotation.y, distance:camDist,
+          surrounding:systemOpacity.value
+        });
+        let last=await frame();
+        frames.push(snapshot(0));
+        if(entering) zoomToPlanet(p);
+        else {zoomOut();closePanel();}
+        do {
+          const now=await frame();
+          frames.push(snapshot(now-last));
+          last=now;
+          if(frames.length>500) throw Error('Flight did not settle');
+        } while(fly || modelRequests.size || (entering && p.model.userData.detail.value<1));
+        results.push({entering,frames,expected:entering?near:home,
+          pose:p.axis.rotation.y===phase,full:!canvas.style.transform && canvas.width===2240 &&
+            renderer.getCurrentViewport(new THREE.Vector4()).z===2240,
+          correct:entering ? p.model.userData.body.name===key : p.model===p.low});
+      }
+      return results;
+    },key);
+    for(const {entering,frames,expected,pose,full,correct} of runs) {
+      const name=key+(entering?' in':' out');
+      assert.ok(pose && full && correct,name+' pose, resolution or model');
+      assert.ok(Math.abs(frames.at(-1).distance-expected)<1e-6,name+' lens distance');
+      assert.ok(frames.some(f=>f.detail>0 && f.detail<1),name+' missed detail blend');
+      assert.ok(frames.some(f=>f.surrounding>0 && f.surrounding<1),name+' background popped');
+      const direction=entering ? 1 : -1;
+      for(let i=1;i<frames.length;i++){
+        const a=frames[i-1], b=frames[i];
+        assert.ok(direction*(a.distance-b.distance)>=-1e-6,name+' overshoot');
+        assert.ok(direction*(b.detail-a.detail)>=-1e-6,name+' detail reversal');
+        assert.ok(Math.abs(b.detail-a.detail)<=.401,name+' single-frame LOD jump');
+        assert.ok(Math.abs(b.angle-a.angle)<.15,name+' longitude jump');
+      }
+      const times=frames.slice(1).map(f=>f.dt).sort((a,b)=>a-b);
+      const pct=p=>times[Math.ceil(p*times.length)-1].toFixed(1);
+      console.log(name,times.length,'frames, ms median',pct(.5),'p95',pct(.95),'max',pct(1));
+    }
+  }
+
+  const interrupt=await page.evaluate(async()=>{
+    let remaining=600;
+    function frame() {
+      if (!remaining--) throw Error('Timed out reversing the flight');
+      return new Promise(requestAnimationFrame);
+    }
+    const p=SUN_DATA;
+    zoomToPlanet(p);
+    while(portrait<.60) await frame();
+    zoomOut();
+    while(portrait>.44) await frame();
+    const d=camDist;
+    zoomToPlanet(p);
+    const continuous=Math.abs(d-camDist)<1e-6;
+    while(fly || modelRequests.size || p.model.userData.detail.value<1) await frame();
+    // Same physical pose, light and field of view. Check colour independently
+    // of texture content and of the changing size of the projected disc.
+    const colors=[];
+    const gl=renderer.getContext();
+    const center=p.mesh.position.clone().project(camera);
+    const x=Math.round((1+center.x)*gl.drawingBufferWidth/2);
+    const y=Math.round((1+center.y)*gl.drawingBufferHeight/2);
+    const side=2*Math.floor(framing().size*renderer.getPixelRatio()*.31);
+    const bytes=new Uint8Array(side*side*4);
+    for(let step=0;step<=4;step++){
+      p.model.userData.detail.value=step/4;
+      renderer.render(scene,camera);
+      gl.readPixels(x-side/2,y-side/2,side,side,gl.RGBA,gl.UNSIGNED_BYTE,bytes);
+      const sum=[0,0,0];
+      for(let i=0;i<bytes.length;i+=4)for(let c=0;c<3;c++)sum[c]+=bytes[i+c];
+      colors.push(sum.map(v=>+(v/(side*side)).toFixed(2)));
+    }
+    zoomOut();closePanel();
+    while(fly) await frame();
+    return {continuous,colors,error:gl.getError(),
+      end:[camDist,rotX,rotY,camera.fov,canvas.width,canvas.height]};
+  });
+  console.log('Solar RGB through blend',JSON.stringify(interrupt.colors));
+  assert.deepEqual(interrupt.end,start);
+  assert.ok(interrupt.continuous);
+  assert.equal(interrupt.error,0);
+  for (let c=0;c<3;c++){
+    const values=interrupt.colors.map(rgb=>rgb[c]);
+    assert.ok(Math.max(...values)-Math.min(...values)<12,'solar colour discontinuity');
+  }
+  assert.deepEqual(errors,[]);
+  console.log('PASS: fixed endpoints, smooth material and lighting changes, preserved phase, interrupted return, offline.');
+}
+
+(async()=>{
+  const browser=await chromium.launch({headless:true});
+  try { await run(browser); }
+  finally { await browser.close(); }
+})().catch(error=>{console.error(error);process.exitCode=1;});

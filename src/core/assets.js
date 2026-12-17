@@ -59,7 +59,7 @@ const SolarAssets = (() => {
       resources.add(node.geometry);
       resources.add(node.material);
       for (const u of Object.values(node.material.uniforms || {})) {
-        if (u.value && u.value.isTexture) resources.add(u.value);
+        if (!u.shared && u.value && u.value.isTexture) resources.add(u.value);
       }
     });
     resources.forEach(item => {

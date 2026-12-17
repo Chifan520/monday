@@ -12,6 +12,7 @@ const panelBody = document.getElementById('panel-body');
 const notice = document.getElementById('notice');
 const planetMeshes = [], moonEntries = [], bodies = [], satellites = [];
 const system = new THREE.Group();
+const systemOpacity = {value:1};
 scene.add(system);
 const TAU = Math.PI*2;
 const viewport = new THREE.Vector2();
@@ -22,10 +23,42 @@ const glow = SolarMaterials.corona();
 
 function startDistance() { return Math.max(88,157*innerHeight/innerWidth); }
 function startElevation() { return .375; }
+let travelScale=1;
+function updateResolution() {
+  // Reuse the HiDPI backing store. During a flight render one sample per CSS
+  // pixel in its bottom-left corner, then restore the full viewport in place.
+  const scale=fly && fly.duration ? Math.max(1,renderer.getPixelRatio()) : 1;
+  if (scale===travelScale) return;
+  travelScale=scale;
+  renderer.setViewport(0,0,innerWidth/scale,innerHeight/scale);
+  canvas.style.transformOrigin='left bottom';
+  canvas.style.transform=scale===1 ? '' : 'scale('+scale+')';
+}
+
+// Prime the most expensive surface programs with the resident meshes only.
+// One clipped pass before the first frame avoids compiling their isolated
+// draw state in a moving shot. No detail files or extra buffers are needed.
+function primeSurfaces() {
+  updateCamera(0);
+  system.visible=false;
+  renderer.setScissor(0,0,1,1);
+  renderer.setScissorTest(true);
+  try {
+    for (const p of bodies) p.mesh.visible=['sun','earth','jupiter'].includes(planetKey(p));
+    renderer.render(scene,camera);
+  } finally {
+    renderer.setScissorTest(false);
+    system.visible=true;
+    for (const p of bodies) p.mesh.visible=true;
+  }
+}
+
 function resizeAll() {
   const scale = Math.min(devicePixelRatio,1.75);
   renderer.setPixelRatio(scale);
   renderer.setSize(innerWidth,innerHeight);
+  travelScale=0;
+  updateResolution();
   viewport.set(innerWidth,innerHeight);
   labelCanvas.width = Math.round(innerWidth*scale);
   labelCanvas.height = Math.round(innerHeight*scale);
@@ -55,7 +88,10 @@ function addBody(p,parts) {
   p.axis.scale.setScalar(p.r);
   p.axis.rotation.order='ZXY';
   p.axis.rotation.z = THREE.MathUtils.degToRad(p.tilt);
-  p.low = p.model = SolarMaterials.model(key,parts,false);
+  p.longitude=key==='jupiter' ? 1.56 : 0;
+  p.turn=({earth:-1.64,jupiter:-1.24,neptune:-.74})[key] || 0;
+  p.low = p.model = SolarMaterials.model(key,parts);
+  p.model.rotation.y=p.longitude;
   p.axis.add(p.model);
   p.mesh.add(p.axis);
   scene.add(p.mesh);
@@ -114,7 +150,7 @@ function buildOrbits() {
   geo.setAttribute('edge',new THREE.Float32BufferAttribute(sides,1));
   geo.setIndex(indices);
   orbitLines=new THREE.Mesh(geo,new THREE.ShaderMaterial({
-    uniforms:{viewport:{value:viewport}},
+    uniforms:{viewport:{value:viewport},systemOpacity},
     transparent:true,depthWrite:false,side:THREE.DoubleSide,
     vertexShader:`
       uniform vec2 viewport;
@@ -133,10 +169,11 @@ function buildOrbits() {
         vFade=smoothstep(20.,80.,(1.-abs(p.y/p.w))*viewport.y*.5);
       }`,
     fragmentShader:`
+      uniform float systemOpacity;
       varying float vEdge;
       varying float vFade;
       void main(){
-        gl_FragColor=vec4(.20,.34,.39,.16*vFade*(1.-smoothstep(.0,1.,abs(vEdge))));
+        gl_FragColor=vec4(.20,.34,.39,.16*systemOpacity*vFade*(1.-smoothstep(.0,1.,abs(vEdge))));
       }`
   }));
   system.add(orbitLines);
@@ -228,7 +265,28 @@ function updateComet(c, dt60) {
     c.tailPos[i*3] = p.x; c.tailPos[i*3+1] = p.y; c.tailPos[i*3+2] = p.z;
   }
   c.tail.geometry.attributes.position.needsUpdate = true;
-  c.tail.material.opacity = Math.min(0.6, r / 40) * 0.8;
+  const tail=c.tail.material;
+  tail.userData.opacity = Math.min(0.6, r / 40) * 0.8;
+  tail.opacity=tail.userData.opacity*systemOpacity.value;
+}
+
+// Fade the rest of the system before culling it. Avoid a single frame in
+// which the other planets, belt, orbits and solar glow all disappear at once.
+function fadeSystem(value) {
+  if (value===systemOpacity.value) return;
+  systemOpacity.value=value;
+  system.visible=value>0;
+  for (const node of system.children) {
+    const m=node.material;
+    if (!m || m.isShaderMaterial) continue;
+    const base=m.userData;
+    if (base.opacity===undefined) base.opacity=m.opacity;
+    m.opacity=base.opacity*value;
+    if (!m.transparent) {
+      if (!base.color) base.color=m.color.clone();
+      m.color.copy(base.color).multiplyScalar(value);
+    }
+  }
 }
 
 function buildNavigation() {
@@ -380,14 +438,17 @@ function animate(now) {
     m.mesh.position.set(m.dist*Math.cos(m.angle),.23*Math.sin(m.angle),m.dist*Math.sin(m.angle)).add(m.parent.mesh.position);
   }
   updateCamera(dt);
-  system.visible=portrait<.24;
+  updateResolution();
+  fadeSystem(1-THREE.MathUtils.smoothstep(portrait,.015,isolateAt));
   for (const p of bodies) {
-    p.mesh.visible=system.visible || p===zoomedPlanet || p===departing;
+    const selected=p===zoomedPlanet || p===departing;
+    p.mesh.visible=system.visible || selected;
     if (!p.mesh.visible) continue;
-    p.axis.rotation.y+=step*(p===zoomedPlanet ? .037 : .08);
+    p.model.userData.visibility.value=selected ? 1 : systemOpacity.value;
+    p.axis.rotation.y+=step*(.08-.043*p.model.userData.portrait.value);
   }
   SolarMaterials.time.value=elapsed;
-  glow.material.opacity=.93+.06*Math.sin(elapsed);
+  glow.material.opacity=(.93+.06*Math.sin(elapsed))*SUN_DATA.model.userData.visibility.value;
   if (system.visible && step>0) COMETS.forEach(c=>updateComet(c,step*60));
   Instruments.update(now);
   renderer.render(scene,camera);
@@ -413,7 +474,10 @@ async function init() {
   displayPlayback();
   const first=bodies.find(p=>planetKey(p)===location.hash.slice(1));
   if (first) zoomToPlanet(first,true);
-  else selectNav(null);
+  else {
+    selectNav(null);
+    if (!paused) primeSurfaces();
+  }
   last=performance.now();
   animate(last);
 }

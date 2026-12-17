@@ -4,6 +4,48 @@ from pathlib import Path
 import base64
 import shutil
 import bpy
+from mathutils import Matrix
+
+
+def overview_layers(group):
+    """Derive light-weight copies from the saved detail layers in memory only."""
+    def downsample(image):
+        small = image.copy()
+        small.scale(256, 128)
+        small.pack()
+        return small
+
+    # Reuse the low globe's UVs. Keep the cloud mask independent of the ground
+    # and carry the matching night map in the standard glTF emissive slot.
+    earth = group.objects['earth_low']
+    if 'clouds_low' not in group.objects:
+        clouds = bpy.data.objects.new('clouds_low', earth.data.copy())
+        clouds.data.transform(Matrix.Scale(1.009, 4))
+        clouds.active_material = bpy.data.objects['clouds'].active_material.copy()
+        for node in clouds.active_material.node_tree.nodes:
+            if node.type == 'TEX_IMAGE':
+                node.image = downsample(node.image)
+        group.objects.link(clouds)
+
+    tree = earth.active_material.node_tree
+    emission = tree.nodes['Principled BSDF'].inputs['Emission Color']
+    if not emission.is_linked:
+        source = bpy.data.objects['earth'].active_material.node_tree
+        night = source.nodes['Principled BSDF'].inputs['Emission Color'].links[0].from_node
+        node = tree.nodes.new('ShaderNodeTexImage')
+        node.image = downsample(night.image)
+        tree.links.new(node.outputs['Color'], emission)
+        tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = .45
+
+    # Decimate the rest mesh, never the animated pose at the saved playhead.
+    if 'prominences_low' not in group.objects:
+        arcs = bpy.data.objects.new('prominences_low', bpy.data.objects['prominences'].data)
+        group.objects.link(arcs)
+        arcs.modifiers.new('Overview', 'DECIMATE').ratio = .22
+        graph = bpy.context.evaluated_depsgraph_get()
+        arcs.data = bpy.data.meshes.new_from_object(arcs.evaluated_get(graph))
+        arcs.modifiers.clear()
+
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'exports'
@@ -17,6 +59,8 @@ scene = bpy.context.scene
 for c in scene.collection.children:
     c.hide_viewport = False
     c.hide_render = False
+bpy.context.view_layer.update()
+overview_layers(scene.collection.children['overview'])
 bpy.context.view_layer.update()
 for group in scene.collection.children:
     bpy.ops.object.select_all(action='DESELECT')

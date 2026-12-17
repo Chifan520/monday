@@ -5,6 +5,23 @@ const focus = new THREE.Vector3();
 const destination = new THREE.Vector3();
 const detailModels = new Map();
 const modelRequests = new Map();
+const isolateAt=.32;
+
+async function prepareMaps(model, key) {
+  const maps=new Set();
+  model.traverse(({material})=>{
+    for (const u of Object.values(material?.uniforms || {})) {
+      if (!u.shared && u.value?.isTexture) maps.add(u.value);
+    }
+  });
+  for (const map of maps) {
+    // Spread the uploads and mip generation over successive animation frames.
+    if (zoomedPlanet && planetKey(zoomedPlanet)===key) {
+      await new Promise(requestAnimationFrame);
+      renderer.initTexture(map);
+    }
+  }
+}
 
 function loadDetail(key) {
   if (detailModels.has(key)) {
@@ -14,13 +31,16 @@ function loadDetail(key) {
     return Promise.resolve(model);
   }
   if (modelRequests.has(key)) return modelRequests.get(key);
-  const task = SolarAssets.load(key).then(parts => {
-    const model = SolarMaterials.model(key, parts, true);
+  const task = SolarAssets.load(key).then(async parts => {
+    const owner=bodies.find(p=>planetKey(p)===key);
+    const model = SolarMaterials.model(key, parts, owner.low);
+    await prepareMaps(model,key);
     detailModels.set(key,model);
     // Keep at most three close-ups. Never evict the active model.
     while (detailModels.size > 3) {
       const oldest = [...detailModels.keys()].find(k => k !== key &&
-        (!zoomedPlanet || k !== planetKey(zoomedPlanet)));
+        (!zoomedPlanet || k !== planetKey(zoomedPlanet)) &&
+        (!departing || k !== planetKey(departing)));
       SolarAssets.release(detailModels.get(oldest));
       detailModels.delete(oldest);
     }
@@ -31,10 +51,22 @@ function loadDetail(key) {
 }
 
 function showModel(p, model) {
+  if (p.model===model) return;
   p.axis.remove(p.model);
   p.axis.add(model);
   p.model = model;
-  model.userData.portrait.value = portrait;
+}
+
+// Keep the existing axial phase, including when reversing a half-finished
+// flight. Only the framing offset is interpolated between the two views.
+function present(p, amount, dt) {
+  const {portrait:light,detail}=p.model.userData;
+  light.value=amount;
+  p.model.rotation.y=p.longitude+amount*p.turn;
+  if (p.model===p.low) return;
+  const goal=THREE.MathUtils.smoothstep(amount,isolateAt,.9);
+  // A slow file read can finish after the camera. Never pop in a full layer.
+  detail.value=THREE.MathUtils.clamp(goal,detail.value-dt*4,detail.value+dt*4);
 }
 
 // Keep the original side panels clear of the globe. Hiding a panel never moves the camera.
@@ -65,28 +97,31 @@ function zoomToPlanet(p, instant=false) {
   const previous = zoomedPlanet || departing;
   departing = null;
   if (!previous && !home) home = { x:rotX, y:rotY, dist:targetDist };
-  if (previous) {
+  if (previous && previous!==p) {
     showModel(previous, previous.low);
-    previous.low.userData.portrait.value = 0;
+    present(previous,0,0);
   }
   zoomedPlanet = p;
   document.body.classList.add('zoom');
-  // Start on a photogenic longitude. The user's drag always takes priority.
   const key = planetKey(p);
-  p.axis.rotation.y = ({earth:-1.64,jupiter:.79,moon:0,saturn:0})[key] || 0;
-  if (previous && portrait>.24) {
+  if (previous && previous!==p && portrait>isolateAt) {
     // A direct change from the Sun to a small moon must not fly through the Sun.
     p.mesh.getWorldPosition(focus);
     camDist=closeDistance(p)*1.45;
     portrait=1;
   }
   beginFly(closeDistance(p), p.en==='Saturn' ? .34 : .13, 0, instant ? 0 : previous ? .52 : 1.05);
+  const immediate=fly.duration===0;
   openPanelForZoom(p);
   selectNav(p);
-  setNotice('正在载入高清模型');
+  setNotice('');
   loadDetail(key).then(model => {
     if (zoomedPlanet !== p) return;
-    showModel(p,model);
+    if (model!==p.model) model.userData.detail.value=immediate ? 1 : 0;
+    if (immediate || portrait>=isolateAt) {
+      showModel(p,model);
+      present(p,portrait,0);
+    }
     setNotice('');
   }).catch(err => {
     console.warn(err);
@@ -100,7 +135,6 @@ function zoomOut() {
   if (!zoomedPlanet) return;
   departing = zoomedPlanet;
   zoomedPlanet = null;
-  showModel(departing,departing.low);
   document.body.classList.remove('zoom');
   Instruments.dismiss();
   closeFeaturePanel();
@@ -114,19 +148,25 @@ function updateCamera(dt) {
   if (zoomedPlanet) zoomedPlanet.mesh.getWorldPosition(destination);
   else destination.set(0,0,0);
   if (fly) {
-    fly.t += dt;
+    fly.t += Math.min(dt,.05);
     const u = fly.duration ? Math.min(1,fly.t/fly.duration) : 1;
     const e = u*u*(3-2*u);
-    const follow = zoomedPlanet ? 1-Math.pow(1-e,3) : e*e;
+    // Interpolate apparent scale and position together. This avoids nearly
+    // all of the growth of a small planet happening in the last few frames.
+    const ratio=fly.target/fly.distance;
+    camDist = u>=1 ? fly.target : fly.distance*Math.pow(ratio,e);
+    const follow = zoomedPlanet ? 1-(1-e)*camDist/fly.distance : e*camDist/fly.target;
     focus.lerpVectors(fly.start,destination,follow);
-    camDist = THREE.MathUtils.lerp(fly.distance,fly.target,e);
     rotX = THREE.MathUtils.lerp(fly.x,fly.toX,e);
     rotY = THREE.MathUtils.lerp(fly.y,fly.toY,e);
     portrait = THREE.MathUtils.lerp(fly.portrait,zoomedPlanet ? 1 : 0,e);
     if (u>=1) {
       fly = null;
       if (!zoomedPlanet) {
-        if (departing) departing.low.userData.portrait.value=0;
+        if (departing) {
+          showModel(departing,departing.low);
+          present(departing,0,0);
+        }
         departing = null;
         home = null;
       }
@@ -141,8 +181,17 @@ function updateCamera(dt) {
       rotY += velY*dt*60;
     }
   }
-  if (zoomedPlanet) zoomedPlanet.model.userData.portrait.value = portrait;
-  if (departing) departing.model.userData.portrait.value = portrait;
+  if (zoomedPlanet) {
+    const high=detailModels.get(planetKey(zoomedPlanet));
+    if (high && portrait>=isolateAt) showModel(zoomedPlanet,high);
+    present(zoomedPlanet,portrait,dt);
+    if (zoomedPlanet.model===zoomedPlanet.low && (!fly || fly.t>.4) &&
+        modelRequests.has(planetKey(zoomedPlanet)) && notice.hidden) setNotice('正在载入高清模型');
+  }
+  if (departing) {
+    if (portrait<isolateAt) showModel(departing,departing.low);
+    present(departing,portrait,dt);
+  }
   camera.position.set(Math.sin(rotY)*Math.cos(rotX),Math.sin(rotX),Math.cos(rotY)*Math.cos(rotX))
     .multiplyScalar(camDist).add(focus);
   camera.lookAt(focus);
