@@ -37,26 +37,34 @@ function showModel(p, model) {
   model.userData.portrait.value = portrait;
 }
 
+// Composition is shared by the optical scale and the WebGL camera.
+function stacked() { return innerWidth<=900 && innerHeight>=innerWidth; }
+function framing() {
+  const w=innerWidth, h=innerHeight;
+  if (stacked()) {
+    return { x:w*.5, y:h*(h<=670 ? .30 : .316), size:Math.min(w*.79,h*(h<=670 ? .368 : .424)) };
+  }
+  return { x:w*(w<950 ? .66 : .632), y:h*.47,
+    size:Math.min(w*(w<950 ? .48 : .52), h*(h<=570 ? .55 : h<740 ? .65 : .688)) };
+}
 function closeDistance(p) {
-  const wide = innerWidth >= 1060;
-  const available = wide ? innerWidth-710 : innerWidth >= 760 ? innerWidth-365 : innerWidth-28;
-  const size = Math.min(innerHeight*(innerWidth < 760 ? .44 : .62), available*.93);
-  const radius = p.r * (p.en==='Saturn' ? 2.22 : 1);
-  return Math.hypot(p.r, radius*innerHeight/Math.tan(camera.fov*Math.PI/360)/size);
+  const radius=p.r*(p.en==='Saturn' ? 2.22 : 1);
+  return Math.hypot(p.r,radius*innerHeight/Math.tan(camera.fov*Math.PI/360)/framing().size);
 }
 
 function beginFly(distance, x, y, duration) {
-  fly = { t:0, duration, start:focus.clone(), distance:camDist, x:rotX, y:rotY,
+  fly = { t:0, duration:matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : duration, start:focus.clone(), distance:camDist, x:rotX, y:rotY,
     toX:x, toY:y, portrait, target:distance };
   targetDist = distance;
   velX = velY = 0;
 }
 
-function zoomToPlanet(p) {
+function zoomToPlanet(p, instant=false) {
   if (zoomedPlanet === p) {
     openPanelForZoom(p);
     return;
   }
+  closePanel();
   const previous = zoomedPlanet || departing;
   departing = null;
   if (!previous && !home) home = { x:rotX, y:rotY, dist:targetDist };
@@ -75,9 +83,8 @@ function zoomToPlanet(p) {
     camDist=closeDistance(p)*1.45;
     portrait=1;
   }
-  beginFly(closeDistance(p), p.en==='Saturn' ? .34 : .13, 0, previous ? .56 : 1.16);
-  openFeaturePanel(p);
-  openPanelForZoom(p);
+  beginFly(closeDistance(p), p.en==='Saturn' ? .34 : .13, 0, instant ? 0 : previous ? .52 : 1.05);
+  Instruments.subject(p);
   selectNav(p);
   setNotice('正在载入高清模型');
   loadDetail(key).then(model => {
@@ -98,8 +105,7 @@ function zoomOut() {
   zoomedPlanet = null;
   showModel(departing,departing.low);
   document.body.classList.remove('zoom');
-  closeFeaturePanel();
-  panel.classList.remove('open');
+  closePanel();
   selectNav(null);
   setNotice('');
   beginFly(home.dist, home.x, home.y, .92);
@@ -110,7 +116,7 @@ function updateCamera(dt) {
   else destination.set(0,0,0);
   if (fly) {
     fly.t += dt;
-    const u = Math.min(1,fly.t/fly.duration);
+    const u = fly.duration ? Math.min(1,fly.t/fly.duration) : 1;
     const e = u*u*(3-2*u);
     const follow = zoomedPlanet ? 1-Math.pow(1-e,3) : e*e;
     focus.lerpVectors(fly.start,destination,follow);
@@ -141,9 +147,8 @@ function updateCamera(dt) {
   camera.position.set(Math.sin(rotY)*Math.cos(rotX),Math.sin(rotX),Math.cos(rotY)*Math.cos(rotX))
     .multiplyScalar(camDist).add(focus);
   camera.lookAt(focus);
-  // Offset the optical centre only, preserving a round disk in the space between the panels.
-  const dx = innerWidth>=1060 ? -30 : innerWidth>=760 ? -165 : 0;
-  const dy = innerWidth<760 ? -innerHeight*.145 : -8;
-  camera.setViewOffset(innerWidth,innerHeight,-dx*portrait, -dy*portrait,innerWidth,innerHeight);
+  const {x,y}=framing();
+  camera.setViewOffset(innerWidth,innerHeight,(innerWidth*.5-x)*portrait,
+    (innerHeight*.5-y)*portrait,innerWidth,innerHeight);
   camera.updateMatrixWorld();
 }

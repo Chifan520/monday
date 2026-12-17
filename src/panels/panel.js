@@ -1,10 +1,13 @@
-// ── Shared planet detail panel renderer ──────────────────────────────────────
-// Single source of truth for the right-panel HTML. Both overview "click" and
-// zoom-mode open through renderPanel(), differing only in the navigation link
-// callback (switch panel vs switch zoom target).
-//
-// Depends on globals defined elsewhere: panel, panelBody, moonEntries,
-// planetMeshes, openPanel (overview.js), switchZoomTarget (zoom.js).
+// One archive for observations and for a single pick in the system map.
+function closePanel() {
+  const archive=document.getElementById('archive');
+  if (panel.contains(document.activeElement)) {
+    (zoomedPlanet ? archive : document.getElementById('reset')).focus({preventScroll:true});
+  }
+  panel.classList.remove('open');
+  panel.inert=true;
+  archive.setAttribute('aria-expanded','false');
+}
 
 function getMoonForPlanet(p) {
   return moonEntries.find(m => m.parentPlanet === p || m.parentPlanetName === (p.en || '')) || null;
@@ -17,6 +20,8 @@ function getPlanetForMoon(p) {
 }
 
 function renderPanel(p, zoomMode) {
+  Instruments.inspect(p);
+  openFeaturePanel(p);
   const moon = getMoonForPlanet(p);
   const parentPlanet = getPlanetForMoon(p);
 
@@ -55,6 +60,13 @@ function renderPanel(p, zoomMode) {
       </div>
     </div>`;
 
+  if (!zoomMode) {
+    const lock = document.createElement('button');
+    lock.className='focus-action';
+    lock.textContent='观测'+p.name;
+    lock.onclick=()=>zoomToPlanet(p);
+    panelBody.querySelector('.p-header').appendChild(lock);
+  }
   const link = panelBody.querySelector('.p-subtitle-link');
   if (link) {
     link.addEventListener('click', () => {
@@ -63,6 +75,9 @@ function renderPanel(p, zoomMode) {
     });
   }
 
+  panel.inert=false;
   panel.classList.add('open');
+  document.getElementById('archive').setAttribute('aria-expanded','true');
+  document.getElementById('panel-close').focus({preventScroll:true});
   document.getElementById('panel-scroll').scrollTop=0;
 }

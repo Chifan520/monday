@@ -17,11 +17,11 @@ const TAU = Math.PI*2;
 const viewport = new THREE.Vector2();
 let camDist = startDistance(), targetDist = camDist;
 let rotX = startElevation(), rotY = 0, velX = 0, velY = 0;
-let dragging = false, paused = false, elapsed = 0, ready = false;
+let dragging = false, paused = matchMedia("(prefers-reduced-motion: reduce)").matches, elapsed = 0, ready = false;
 const glow = SolarMaterials.corona();
 
-function startDistance() { return Math.max(93,(innerWidth<760?166:144)*innerHeight/innerWidth); }
-function startElevation() { return innerWidth<760 ? .89 : .48; }
+function startDistance() { return Math.max(93,(stacked()?162:157)*innerHeight/innerWidth); }
+function startElevation() { return stacked() ? .89 : .48; }
 function resizeAll() {
   const scale = Math.min(devicePixelRatio,1.75);
   renderer.setPixelRatio(scale);
@@ -30,7 +30,14 @@ function resizeAll() {
   labelCanvas.width = Math.round(innerWidth*scale);
   labelCanvas.height = Math.round(innerHeight*scale);
   lctx.setTransform(scale,0,0,scale,0,0);
-  if (zoomedPlanet) {
+  if (home) {
+    home.dist=startDistance();
+    home.x=startElevation();
+  }
+  if (!zoomedPlanet) {
+    targetDist=startDistance();
+    if (fly) fly.target=targetDist;
+  } else {
     targetDist = closeDistance(zoomedPlanet);
     if (fly) fly.target = targetDist;
   }
@@ -79,13 +86,14 @@ function buildSky() {
     if (i%6===0) rgb.push(b,.86*b,.64*b);
     else rgb.push(.64*b,.81*b,b);
   }
-  scene.add(particles(xyz,rgb,1.35,.86,false));
+  scene.add(particles(xyz,rgb,1.25,.63,false));
 }
 
 function orbitalPoint(p, angle, out) {
   const z=-Math.sin(angle)*p.orbit;
   return out.set(Math.cos(angle)*p.orbit,z*Math.sin(p.inclination),z*Math.cos(p.inclination));
 }
+let orbitLines;
 function buildOrbits() {
   // A two-pixel strip per orbit gives a soft one-pixel line without MSAA on the whole canvas.
   const vertices=[], tangents=[], sides=[], indices=[], temp=new THREE.Vector3();
@@ -105,7 +113,7 @@ function buildOrbits() {
   geo.setAttribute('slope',new THREE.Float32BufferAttribute(tangents,3));
   geo.setAttribute('edge',new THREE.Float32BufferAttribute(sides,1));
   geo.setIndex(indices);
-  system.add(new THREE.Mesh(geo,new THREE.ShaderMaterial({
+  orbitLines=new THREE.Mesh(geo,new THREE.ShaderMaterial({
     uniforms:{viewport:{value:viewport}},
     transparent:true,depthWrite:false,side:THREE.DoubleSide,
     vertexShader:`
@@ -125,9 +133,10 @@ function buildOrbits() {
     fragmentShader:`
       varying float vEdge;
       void main(){
-        gl_FragColor=vec4(.39,.66,.80,.29*(1.-smoothstep(.0,1.,abs(vEdge))));
+        gl_FragColor=vec4(.76,.79,.83,.265*(1.-smoothstep(.0,1.,abs(vEdge))));
       }`
-  })));
+  }));
+  system.add(orbitLines);
 }
 
 function buildBelt(parts) {
@@ -225,20 +234,24 @@ function buildNavigation() {
     const btn=document.createElement('button');
     btn.dataset.key=planetKey(p);
     btn.title='查看'+p.name+'近景';
+    btn.setAttribute('aria-pressed','false');
+    btn.setAttribute('aria-keyshortcuts',String(nav.childElementCount));
     btn.setAttribute('aria-label',btn.title);
     const icon=document.createElement('canvas');
-    icon.width=icon.height=84;
+    icon.width=icon.height=168;
     const ctx=icon.getContext('2d');
+    ctx.scale(2,2);
     const img=p.low.userData.body.material.uniforms.albedo.value.image;
-    const r=p.en==='Saturn' ? 20 : p.en==='Sun' ? 32 : 27;
+    const r={sun:34,mercury:17,venus:24,earth:25,mars:21,jupiter:33,saturn:20,uranus:26,neptune:25,moon:19}[planetKey(p)];
     ctx.save();
     ctx.beginPath();
     ctx.arc(42,42,r,0,TAU);
     ctx.clip();
     ctx.drawImage(img,img.width*.34,0,img.width/2,img.height,42-r,42-r,2*r,2*r);
-    const grad=ctx.createRadialGradient(29,30,4,31,32,r*1.56);
+    const grad=ctx.createRadialGradient(30,30,1,30,31,r*1.48);
     grad.addColorStop(0,'#ffffff24');
-    grad.addColorStop(.48,'#ffffff00');
+    grad.addColorStop(.44,'#ffffff00');
+    grad.addColorStop(.77,p===SUN_DATA ? '#ff9b2022' : '#03070d99');
     grad.addColorStop(1,p.en==='Sun' ? '#ff6000a0' : '#000717ff');
     ctx.fillStyle=grad;
     ctx.fillRect(0,0,84,84);
@@ -248,12 +261,17 @@ function buildNavigation() {
       ctx.lineWidth=4;
       ctx.beginPath();ctx.ellipse(42,42,40,9,-.45,-.92,4.06);ctx.stroke();
     }
-    btn.append(icon,document.createTextNode(p.name));
+    const label=document.createElement('span');
+    label.textContent=p.name;
+    btn.append(icon,label);
     btn.onclick=()=>zoomToPlanet(p);
     nav.append(btn);
   }
 }
 function selectNav(p) {
+  const reset=document.getElementById('reset');
+  reset.title=p?'返回太阳系全景':'复位全景视角';
+  reset.setAttribute('aria-label',reset.title);
   for (const btn of document.querySelectorAll('#bodies button')) {
     const active=!!p && btn.dataset.key===planetKey(p);
     btn.setAttribute('aria-pressed',String(active));
@@ -261,33 +279,33 @@ function selectNav(p) {
   }
 }
 function openPanel(p) {
+  // Leave the picked object accessible for a second click.
+  const projected=p.mesh.position.clone().project(camera);
+  panel.classList.toggle('left',projected.x>0);
   renderPanel(p,false);
 }
 function resetView() {
   if (!ready) return;
   if (zoomedPlanet) zoomOut();
   else {
-    panel.classList.remove('open');
+    closePanel();
     beginFly(startDistance(),startElevation(),0,.7);
     planetMeshes.forEach((p,i)=>{p.phase=PLANETS[i].phase;});
   }
 }
-document.getElementById('panel-close').onclick=()=>{
-  if (zoomedPlanet) zoomOut();
-  else panel.classList.remove('open');
-};
+document.getElementById('panel-close').onclick=closePanel;
 document.getElementById('reset').onclick=resetView;
-document.getElementById('play').onclick=()=>{
-  paused=!paused;
+document.getElementById('play').onclick=()=>{ paused=!paused; displayPlayback(); };
+function displayPlayback() {
   const button=document.getElementById('play');
   button.setAttribute('aria-pressed',String(paused));
   button.title=paused?'继续运行':'暂停运行';
   button.setAttribute('aria-label',button.title);
-};
+}
 window.addEventListener('keydown',e=>{
   if (e.key==='Escape') {
-    if (zoomedPlanet) zoomOut();
-    else panel.classList.remove('open');
+    if (panel.classList.contains('open')) closePanel();
+    else if (zoomedPlanet) zoomOut();
   }
 });
 
@@ -313,6 +331,7 @@ function scrollDistance(d) {
 canvas.addEventListener('wheel',e=>{e.preventDefault();scrollDistance(e.deltaY*.14);},{passive:false});
 canvas.addEventListener('pointerdown',e=>{
   if (e.button!==0 || !ready) return;
+  hover=null;
   canvas.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY});
   dragging=true;
@@ -352,55 +371,30 @@ function pointerEnd(e) {
     lastTap=null;
   } else {
     lastTap={x:e.clientX,y:e.clientY,t:now,p};
-    if (p && !zoomedPlanet) openPanel(p);
+    if (p && !zoomedPlanet) {
+      if (!stacked()) openPanel(p);
+      else {
+        // The sheet covers the lower part of the map. Wait for a possible second tap.
+        const tap=lastTap;
+        setTimeout(()=>{
+          if (lastTap===tap && !dragging && !zoomedPlanet && !fly) openPanel(p);
+        },360);
+      }
+    }
+    else if (panel.classList.contains('open')) closePanel();
   }
 }
 canvas.addEventListener('pointerup',pointerEnd);
 canvas.addEventListener('pointercancel',pointerEnd);
 canvas.addEventListener('pointerleave',()=>{hover=null;});
 
-const tmpV=new THREE.Vector3();
-function drawLabels() {
-  lctx.clearRect(0,0,innerWidth,innerHeight);
-  if (zoomedPlanet || fly || panel.classList.contains('open')) return;
-  const unit=innerHeight/(2*Math.tan(camera.fov*Math.PI/360));
-  const boxes=[];
-  for (const p of planetMeshes) {
-    tmpV.copy(p.mesh.position).applyMatrix4(camera.matrixWorldInverse);
-    if (tmpV.z>=-.1) continue;
-    const r=p.r*unit/-tmpV.z;
-    tmpV.applyMatrix4(camera.projectionMatrix);
-    const x=(tmpV.x*.5+.5)*innerWidth;
-    const y=(.5-tmpV.y*.5)*innerHeight;
-    if (x<6 || x>innerWidth-6 || y<32 || y>innerHeight-95) continue;
-    const top=y-r-(p.en==='Saturn'?r*.5:0)-11;
-    const left=x>innerWidth-68 || (x>68 && x<innerWidth/2 && innerWidth<760);
-    const dir=left ? -1 : 1;
-    const anchor=x+dir*23;
-    if (boxes.some(b=>Math.abs(b.x-anchor)<49 && Math.abs(b.y-top)<24)) continue;
-    boxes.push({x:anchor,y:top});
-    lctx.strokeStyle=hover===p?'#a9edff':'rgba(181,216,244,.56)';
-    lctx.beginPath();lctx.moveTo(x+dir*2,top);lctx.lineTo(x+dir*10,top-9);lctx.lineTo(x+dir*18,top-9);lctx.stroke();
-    lctx.fillStyle=hover===p?'#fff':'#b4cedf';
-    lctx.font=innerWidth<760?'11px system-ui,sans-serif':'12px system-ui,sans-serif';
-    lctx.textAlign=left?'right':'left';
-    lctx.fillText(p.name,anchor,top-5);
-  }
-}
-
-const fpsEl=document.getElementById('fps');
-let last=performance.now(), since=last, frames=0;
+let last=performance.now();
 function animate(now) {
   requestAnimationFrame(animate);
   const dt=Math.min((now-last)/1000,.1);
   last=now;
   const step=paused?0:dt;
   elapsed+=step;
-  frames++;
-  if (now-since>=1000) {
-    fpsEl.textContent=Math.round(1000*frames/(now-since));
-    since=now;frames=0;
-  }
   for (const p of planetMeshes) {
     p.phase+=step*p.speed*.026;
     orbitalPoint(p,p.phase,p.mesh.position);
@@ -422,7 +416,7 @@ function animate(now) {
   SolarMaterials.time.value=elapsed;
   glow.material.opacity=.93+.06*Math.sin(elapsed);
   if (system.visible && step>0) COMETS.forEach(c=>updateComet(c,step*60));
-  drawLabels();
+  Instruments.update(now);
   renderer.render(scene,camera);
 }
 
@@ -440,9 +434,14 @@ async function init() {
   buildBelt(parts);
   buildSatellites(parts);
   buildNavigation();
+  Instruments.bind();
   ready=true;
   setNotice('');
-  last=since=performance.now();
+  displayPlayback();
+  const first=bodies.find(p=>planetKey(p)===(location.hash.slice(1) || 'earth'));
+  if (first) zoomToPlanet(first,true);
+  else selectNav(null);
+  last=performance.now();
   animate(last);
 }
 init().catch(error=>{

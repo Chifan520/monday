@@ -3,51 +3,95 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>太阳系 · Solar System</title>
+<meta name="theme-color" content="#06090d">
+<title>Monday · 太阳系导航</title>
+<link rel="stylesheet" href="assets/fonts/instruments.css">
 <link rel="stylesheet" href="src/solar.css">
 </head>
 <body>
-<canvas id="labels"></canvas>
+<canvas id="labels" aria-hidden="true"></canvas>
 <header>
   <div class="brand">
-    <svg width="44" height="44" viewBox="0 0 44 44" fill="none" aria-hidden="true">
-      <circle cx="22" cy="22" r="6.6" fill="#ffcc86"/>
-      <g stroke="currentColor" transform="rotate(-31 22 22)">
-        <ellipse cx="22" cy="22" rx="15" ry="9"/>
-        <ellipse cx="22" cy="22" rx="23" ry="14" opacity=".46"/>
-        <circle cx="39" cy="12.5" r="2.5" fill="currentColor"/>
-      </g>
+    <svg viewBox="0 0 52 42" fill="none" aria-hidden="true">
+      <circle cx="26" cy="21" r="16" stroke="currentColor" stroke-width="1.5"/>
+      <path d="M10 23A16 16 0 0 1 39 11Q29 7 19 17Z" fill="currentColor"/>
+      <path d="M11 20C4 25 0 30 6 30C16 30 44 17 48 12C51 8 45 10 42 10.5" stroke="currentColor" stroke-width="1.6"/>
+      <circle cx="41" cy="28" r="3.4" fill="var(--gold)" stroke="var(--space)" stroke-width="1.6"/>
     </svg>
-    <div><h1>太阳系</h1><span>SOLAR SYSTEM</span></div>
+    <strong>MONDAY</strong><h1>太阳系导航</h1>
+  </div>
+  <div id="bearing" title="相机方位角">
+    <canvas id="compass" aria-hidden="true"></canvas>
+    <output id="azimuth" aria-live="off"></output>
   </div>
   <div class="actions">
-    <span class="fps"><b id="fps">—</b> FPS</span>
+    <div class="clock"><small>UTC</small><time id="utc"></time></div>
     <button id="play" title="暂停运行" aria-label="暂停运行" aria-pressed="false">
-      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-        <path class="pause" d="M3 2h3v12H3zM10 2h3v12h-3z"/><path class="resume" d="M3 1l12 7-12 7z"/>
-      </svg>
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.4"/><path class="pause" d="M10 8v8m4-8v8" stroke-width="2"/><path class="resume" d="m10 8 6 4-6 4z" fill="currentColor"/></svg>
     </button>
-    <button id="reset" title="恢复全景">
-      <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M3 8a7 7 0 1 1 0 5M3 3v5h5"/>
-      </svg>
-      <span class="home">重置视角</span><span class="back">返回全景</span>
+    <button id="fullscreen" title="全屏" aria-label="全屏" aria-pressed="false">
+      <svg viewBox="0 0 24 24"><path class="expand" d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/><path class="collapse" d="M2 8h6V2m8 0v6h6m0 8h-6v6m-8 0v-6H2"/></svg>
     </button>
   </div>
 </header>
-<div id="notice" role="status">正在载入星图</div>
-<aside id="panel" aria-label="天体档案">
-  <div class="bar"><span>天体档案</span><button id="panel-close" aria-label="关闭详情">×</button></div>
-  <div id="panel-scroll"><div id="panel-body"></div></div>
-</aside>
-<aside id="feature-panel" aria-label="天体特征">
-  <div class="bar"><span>特征图鉴</span></div>
-  <div id="fp-body"></div>
+<main>
+  <section id="subject" aria-label="天体观测">
+    <div class="category"><i></i><span id="type"></span><span id="ordinal"></span></div>
+    <div class="identity"><h2 id="target-name"></h2><span id="target-en"></span></div>
+    <p id="tagline"></p>
+    <dl id="target-stats"></dl>
+    <div class="subject-actions">
+      <button id="archive" aria-controls="panel" aria-expanded="false">
+        <svg viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5zM9 9h6m-6 4h6m-6 4h3"/></svg>
+        天体档案
+        <svg class="more" viewBox="0 0 20 20"><path d="m8 5 5 5-5 5"/></svg>
+      </button>
+      <button id="companion" hidden></button>
+    </div>
+  </section>
+  <div class="map-tools" role="group" aria-label="全景控制">
+    <button id="orbits" aria-pressed="true" title="显示或隐藏轨道">
+      <svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="11" ry="5" transform="rotate(-32 12 12)"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg>轨道
+    </button>
+    <button id="names" aria-pressed="true" title="显示或隐藏天体名称">
+      <svg viewBox="0 0 24 24"><circle cx="5" cy="17" r="2.5"/><path d="m7 15 6-8h9m-9 4h7"/></svg>标注
+    </button>
+    <div class="scale">
+      <button id="minus" aria-label="缩小星图"><svg viewBox="0 0 20 20"><path d="M4 10h12"/></svg></button>
+      <span id="magnification"></span>
+      <button id="plus" aria-label="放大星图"><svg viewBox="0 0 20 20"><path d="M4 10h12M10 4v12"/></svg></button>
+    </div>
+  </div>
+  <div id="notice" role="status">星图载入中</div>
+</main>
+<aside id="panel" aria-label="天体档案" inert>
+  <div class="bar">
+    <span>天体档案</span>
+    <button id="panel-close" aria-label="关闭档案"><svg viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button>
+  </div>
+  <div id="panel-scroll" tabindex="0">
+    <div id="panel-body"></div>
+    <section id="feature-panel" aria-label="天体特征"><h3>特征图鉴</h3><div id="fp-body"></div></section>
+  </div>
 </aside>
 <footer>
-  <nav id="bodies" aria-label="选择天体进入近景"></nav>
-  <div id="controls"><span class="home">拖动旋转　·　滚轮缩放　·　单击查看资料　·　双击进入近景</span>
-    <span class="back">拖动环视　·　双击空白或按 Esc 返回</span></div>
+  <button id="reset" aria-label="太阳系全景" title="太阳系全景">
+    <svg viewBox="0 0 44 44">
+      <circle cx="22" cy="22" r="3.5" fill="currentColor" stroke="none"/>
+      <circle cx="22" cy="22" r="10"/>
+      <circle cx="22" cy="22" r="17"/>
+      <circle cx="14" cy="28" r="2.4" fill="currentColor" stroke="none"/>
+      <circle cx="35.5" cy="11.7" r="3" fill="currentColor" stroke="none"/>
+    </svg>
+    <span class="return">全景</span><span class="restore">复位</span>
+  </button>
+  <button class="step" id="previous" title="上一个天体" aria-label="上一个天体">
+    <svg viewBox="0 0 20 20"><path d="m13 3-7 7 7 7"/></svg>
+  </button>
+  <nav id="bodies" aria-label="切换观测天体"></nav>
+  <button class="step" id="next" title="下一个天体" aria-label="下一个天体">
+    <svg viewBox="0 0 20 20"><path d="m7 3 7 7-7 7"/></svg>
+  </button>
 </footer>
 <script src="libs/three.min.js"></script>
 <script src="libs/GLTFLoader.js"></script>
@@ -68,6 +112,7 @@
 <script src="src/panels/feature-panel.js"></script>
 <script src="src/panels/detail-panel.js"></script>
 <script src="src/zoom.js"></script>
+<script src="src/instruments.js"></script>
 <script src="src/overview.js"></script>
 </body>
 </html>

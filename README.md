@@ -1,65 +1,46 @@
-# monday · 太阳系互动星图
+# monday · 太阳系导航
 
-[太阳系星图](solar-system.html) 由 Blender 生成几何和贴图，Three.js r128 负责 WebGL 绘制、光照、轨道动画和鼠标触屏交互。直接双击 HTML 即可离线使用，无需运行 Blender、MCP、Node 或后端服务。浏览器需要启用 WebGL。
+[打开太阳系导航](solar-system.html)　[查看全景](solar-system.html#overview)　[查看基准图](doc/design/reference/earth.png)
 
-## 操作
+monday 是一套离线太阳系互动星图。Blender 负责天体建模和贴图，Three.js r128 负责光照、相机和轨道运动。双击 `solar-system.html` 即可在支持 WebGL 的浏览器里观测太阳、八颗行星与月球。浏览网页无需运行 Blender、MCP、Node 或后端服务。
 
-- 拖动旋转视角，滚轮或双指捏合调整全景距离。右上角可以暂停天体运动、重置视角。
-- 单击天体查看资料，双击进入近景。底部 10 个天体按钮可以直接切换。地球和月球的详情中有相互跳转的按钮。
-- 双击空白处、按 Esc 或点返回全景可退出近景。窄屏将左侧图鉴放到右侧资料下方，向下滚动即可阅读。
+![地球观测画面](doc/design/reference/earth.png)
 
-## 模型和显示
+## 使用
 
-[Blender 源工程](modeling/solar-system/SolarSystem.blend)、脚本、输入贴图和网页分发资源由同一个 Git 仓库管理。编辑、导出与重建步骤见[建模说明](doc/modeling/solar-system.md)。
+- 默认从地球近景开始。拖动环视，顶部刻度显示方位角，球面侧边的弧尺显示俯仰。右上角可暂停和全屏。UTC 取自系统时间。
+- 点击底部天体、按左右方向键或数字 0–9 切换目标。手机可横向滑动天体列表。点击“天体档案”展开资料和图鉴，地球与月球可相互跳转。
+- 点左下角“全景”或双击空白处返回星图。全景里可滚轮缩放、双指捏合，单击天体打开档案，双击进入近景。可分别开关轨道和标注。点“复位”恢复初始视角。
+- Esc 优先关闭档案，再按一次返回全景。开启系统的减少动态效果选项后，星图从暂停状态开始，切换镜头不做飞行动画。
+- 打开文件时，可在地址末尾使用 `#overview` 直接进入全景，或通过 `#saturn` 等英文名指定起始天体。
+
+天体显示尺寸、相位、光照、地表起伏和运动速度经过科普演示调整。相机角度基于演示场景，画面不提供实时星历。
+
+## 工程结构
 
 | 位置 | 内容 |
 | --- | --- |
-| `assets/solar/overview.glb.js` | 全景模型、低分辨率贴图和三种小行星网格 |
-| `assets/solar/<天体英文名>.glb.js` | 近景网格和 2K 贴图，首次选择对应天体时载入 |
-| `src/core/assets.js` | 解封 GLB、合并重复请求、释放几何和贴图 |
-| `src/core/textures.js` | 表面光照、昼夜交界、夜灯、云层、大气、土星环投影和太阳局部光晕 |
-| `src/core/data.js`、`src/planets/` | 天体参数、资料和图鉴插画 |
-| `src/overview.js` | 天体及卫星、轨道、实例化小行星、彗星、星空和动画主循环 |
-| `src/zoom.js` | 相机跟随、模型切换与最近使用的 3 个近景模型缓存 |
-| `src/solar.css`、`src/panels/` | 页面和资料面板 |
+| [建模工程](modeling/solar-system/SolarSystem.blend) | 可编辑的 Blender 场景。同目录 `textures/` 保存原始贴图，`scripts/` 保存建模和导出工具 |
+| [网页资源](assets/solar/) | 全景模型、按需载入的 10 个近景包和星空贴图。脚本封装让本地文件可离线运行 |
+| [资源加载](src/core/assets.js) · [材质](src/core/textures.js) | GLB 解析和回收、昼夜交界、城市灯光、云层、大气和环系 |
+| [全景](src/overview.js) · [近景](src/zoom.js) | 轨道、实例化小行星、交互、相机跟随和最近三个高清模型的缓存 |
+| [观测仪表](src/instruments.js) · [样式](src/solar.css) | 方位角、俯仰、目标读数、标注和跨屏布局 |
+| [天体资料](src/core/data.js) · [图鉴](src/planets/) · [档案](src/panels/) | 天体参数、中文说明与插画 |
+| [验证工具](tools/) | 离线功能测试、固定视角截图对比和性能测试 |
 
-模型包采用 Base64 脚本封装，支持浏览器从本地文件加载。所有分发资源合计约 18 MiB，全景模型包约 544 KiB，背景星空约 246 KiB。首屏无需解析近景。加载高清模型失败时保留全景模型并显示提示。
+模型源文件和网页分发包在同一个 Git 仓库中。首次打开时会先加载全景包和目标天体的近景包。高清包加载失败时保留低精度模型并提示。
 
-天体显示尺寸、相位、光照和轨道速度为科普演示调整。近景采用固定摄影布光，部分地表起伏和太阳日珥为艺术化示意。公转和自转不对应实时星历。
+## 维护入口
 
-## 测试
-
-验证脚本依赖 Playwright 及其默认 Chromium headless shell。需要时让 `NODE_PATH` 指向已安装 Playwright 的 node_modules 目录。浏览器正常访问星图无需这些依赖。
-
-```sh
-node tools/check-solar.cjs
-node tools/benchmark.cjs
-```
-
-如需前后对比，在临时目录导出改造前的本地恢复点，然后交替测试两版。每个样本使用单独的浏览器上下文，禁用网络，保持窗口为 1280 × 800、DPR 1。每轮分别采集全景和地球近景各 90 帧，默认重复 3 轮。
-
-```sh
-BASE=$(mktemp -d)
-git archive 490db84 | tar -x -C "$BASE"
-node tools/benchmark.cjs "$BASE"
-```
-
-首帧指标记录导航开始至首次检测到 WebGL 绘制的动画帧回调，不含屏幕呈现耗时。离线条件下，旧版地球会使用程序纹理，新版会使用本地高清模型。比较包含加载方式、材质、几何、抗锯齿和后期渲染等全部变更的综合影响。
-
-2026 年 12 月 17 日在 Chromium headless shell 151 的 SwiftShader 软件渲染环境中得到下列三轮中位数。实际硬件加速表现随设备和屏幕分辨率变化。
-
-| 指标 | 改造前 490db84 | 接入 Blender 后 |
-| --- | ---: | ---: |
-| 首个绘制帧 | 7054 ms | 131 ms |
-| 全景帧率 | 23.50 FPS | 77.04 FPS |
-| 全景每帧绘制调用 | 67 | 31 |
-| 地球近景帧率 | 15.12 FPS | 49.75 FPS |
-| 地球近景每帧绘制调用 | 59 | 4 |
+- [项目执行规则](AGENT.MD)
+- [显示屏视觉约束及基准图](doc/design/visual-contract.md)
+- [Blender 编辑、导出和重建](doc/modeling/solar-system.md)
+- [功能验收、视觉回归和性能记录](doc/testing/verification.md)
 
 ## 来源与许可
 
-太阳、行星、月球、星空、云层和环系贴图来自 [Solar System Scope / INOVE](https://www.solarsystemscope.com/textures/)，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。贴图经过缩放、球面映射、通道转换和展示调色。Three.js r128 和同版本 GLTFLoader 采用 [MIT 许可](libs/THREE-LICENSE.txt)。
+天体、星空、云层和环系贴图来自 [Solar System Scope / INOVE](https://www.solarsystemscope.com/textures/)，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。贴图经过缩放、球面映射、通道转换和展示调色。Three.js r128 和同版本 GLTFLoader 采用 [MIT 许可](libs/THREE-LICENSE.txt)。页面内嵌的 [Instrument Sans](assets/fonts/InstrumentSans-OFL.txt) 和 [DM Mono](assets/fonts/DMMono-OFL.txt) 采用 SIL OFL 1.1。
 
 ## 独立实验
 
-[3D 神经网络](neural-network-3d.html) 通过 CDN 加载 Three.js，支持拖动和缩放。[2D 神经网络](neural-network-viz.html) 使用 Canvas 2D。两个演示均为六层信号传播动画，与星图分开运行。
+仓库也保留了两个独立的六层神经网络演示。[3D 演示](neural-network-3d.html) 通过 CDN 加载 Three.js，[2D 演示](neural-network-viz.html) 使用 Canvas 2D。

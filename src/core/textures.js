@@ -12,7 +12,11 @@ const SolarMaterials = (() => {
       vUv = uv;
       vOffset = mat3(modelViewMatrix) * position / length(modelViewMatrix[0].xyz);
       vec3 sun = -(mat3(viewMatrix) * modelMatrix[3].xyz);
-      vec3 studio = normalize(vec3(-.84,.44,.52));
+      #ifdef BLUE_PLANET
+        vec3 studio = normalize(vec3(-.85,.48,-.095));
+      #else
+        vec3 studio = normalize(vec3(-.84,.44,.29));
+      #endif
       vLight = mix(sun / max(.001,length(sun)),studio,portrait);
       gl_Position = projectionMatrix * pos;
     }
@@ -34,7 +38,6 @@ const SolarMaterials = (() => {
       vec3 v = normalize(vEye);
       vec3 tex = texture2D(albedo,vUv).rgb;
       #ifdef EARTH
-        l = normalize(vec3(l.xy,l.z*.49));
         vec3 slope = texture2D(terrain,vUv).rgb*2.-1.;
         vec3 right = normalize(cross(dFdy(vEye),n)*dFdx(vUv.x) + cross(n,dFdx(vEye))*dFdy(vUv.x));
         n = normalize(n + (right*slope.x + cross(n,right)*slope.y)*.32);
@@ -42,17 +45,24 @@ const SolarMaterials = (() => {
       float mu = dot(n,l);
       float day = smoothstep(-.085,.15,mu);
       float rim = pow(1.-clamp(dot(v,n),0.,1.),3.);
-      float sun = .145 + day*(.15+.72*sqrt(max(0.,mu)));
+      float sun = .087 + day*(.13+.84*sqrt(max(0.,mu)));
       vec3 color = tex * sun * vec3(1.,.989,.976);
       #ifdef EARTH
         float water = smoothstep(.1,.8,1.-texture2D(roughness,vUv).g) * smoothstep(.0,.22,tex.b-tex.r);
-        float spec = pow(max(0.,dot(reflect(-l,n),v)),45.);
-        color += vec3(.25,.34,.39)*spec*water*day;
+        float spec = pow(max(0.,dot(reflect(-l,n),v)),62.);
+        // Cold skylight on the continents, warm lights on the night side.
+        float land = dot(tex,vec3(.26,.60,.14));
+        vec3 ground = mix(tex,vec3(land),.29)*vec3(.85,.93,1.02);
+        color = ground*(.038+day*(.055+.94*pow(max(0.,mu),.72)));
+        color += vec3(.55,.62,.71)*spec*water*day;
         vec3 night = texture2D(cities,vUv).rgb;
-        color += (1.-day)*night*vec3(1.65,1.38,1.08);
+        color += (1.-day)*night*vec3(1.94,1.56,1.12);
+        color += vec3(.005,.012,.026)*(1.-day);
+        color += (air*vec3(.85,.89,.94)+vec3(.32,.22,.07)*rim)*rim*(.07+day*.95);
+      #else
+        color += air * (rim*.43 + .026) * (.13 + day);
+        color += vec3(.01,.015,.025)*(1.-day);
       #endif
-      color += air * (rim*.52 + .035) * (.18 + day);
-      color += vec3(.012,.019,.04)*(1.-day);
       gl_FragColor = vec4(color,1.);
     }`;
   const sun = header + `
@@ -76,14 +86,29 @@ const SolarMaterials = (() => {
   const clouds = header + `
     void main() {
       vec4 t = texture2D(albedo,vUv);
-      float day = smoothstep(-.12,.4,dot(normalize(vN),normalize(vLight)));
-      gl_FragColor = vec4(vec3(.95,.97,1.)*(.07+.93*day), .87*t.a);
+      float day = smoothstep(-.12,.5,dot(normalize(vN),normalize(vLight)));
+      gl_FragColor = vec4(vec3(.94,.97,1.)*(.035+.96*day), (.52+.43*day)*t.a);
     }`;
   const atmosphere = header + `
     void main() {
+      #ifdef BLUE_PLANET
+        // Perpendicular ray distance in planet radii. Fade to zero before the outer shell.
+        vec3 view = normalize(vEye);
+        vec3 tangent = vOffset-view*dot(view,vOffset);
+        float h = max(length(tangent)*1.18-1.,0.);
+        float light = max(dot(normalize(tangent),normalize(vLight)),0.);
+        float core = exp(-h*135.);
+        float haze = exp(-h*27.)*smoothstep(0.,.14,.18-h);
+        vec3 scatter = (vec3(.17,.51,1.)+vec3(.63,.49,.25)*core)*core;
+        scatter += vec3(.15,.37,.66)*haze;
+        vec3 halo = scatter*(.04+.91*light*light);
+        float alpha = min(1.,halo.b);
+        gl_FragColor = vec4(halo/max(alpha,.0001),alpha);
+      #else
       float fresnel = 1. - abs(dot(normalize(vN),normalize(vEye)));
       float bright = smoothstep(-.45,.46,dot(normalize(vN),normalize(vLight)));
       gl_FragColor=vec4(air, (.09+.91*bright)*(.58-.58*pow(fresnel,3.)));
+      #endif
     }`;
   const tint = {earth:0x459cff, venus:0xe4ab55, mars:0xbe7142, jupiter:0xab8252,
     saturn:0xdcb779, uranus:0x58c6c7, neptune:0x4c85f7};
@@ -106,7 +131,8 @@ const SolarMaterials = (() => {
       }
       mesh.material = new THREE.ShaderMaterial({
         uniforms, vertexShader:vertex, fragmentShader:fragment,
-        defines:earth ? {EARTH:1} : {}, extensions:{derivatives:earth}, ...options
+        defines:earth ? {EARTH:1,BLUE_PLANET:1} : key==='earth' ? {BLUE_PLANET:1} : {},
+        extensions:{derivatives:earth}, ...options
       });
       base.dispose();
       group.add(mesh);
@@ -132,9 +158,10 @@ const SolarMaterials = (() => {
     if (high && tint[key]) {
       const shell = new THREE.Mesh(body.geometry, new THREE.ShaderMaterial({
         uniforms:{air,portrait}, vertexShader:vertex, fragmentShader:atmosphere, ...translucent,
-        side:THREE.BackSide, blending:THREE.AdditiveBlending
+        defines:key==='earth' ? {BLUE_PLANET:1} : {},
+        side:THREE.BackSide, blending:key==='earth' ? THREE.NormalBlending : THREE.AdditiveBlending
       }));
-      shell.scale.setScalar(key==='earth' ? 1.026 : 1.014);
+      shell.scale.setScalar(key==='earth' ? 1.18 : 1.014);
       shell.renderOrder=2;
       group.add(shell);
     }
