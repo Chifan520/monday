@@ -35,7 +35,7 @@ monday 是一套面向 PC 的离线太阳系互动星图。Blender 负责天体�
 
 ## 维护入口
 
-- [项目执行规则](AGENT.MD)
+- [项目执行规则](AGENTS.md)
 - [显示屏视觉约束及基准图](doc/design/visual-contract.md)
 - [Blender 编辑、导出和重建](doc/modeling/solar-system.md)
 - [功能验收、视觉回归和性能记录](doc/testing/verification.md)
