@@ -3,24 +3,25 @@
 #space { touch-action: none; cursor: grab; }
 .clear :is(#hud, #controls, #labels, #panel, #feature-panel, footer) { visibility: hidden; }
 
-/* Align both close-up panels. A single archive on the map keeps its original inset. */
-.zoom #panel, .zoom #feature-panel {
+/* The same archive stays in place when the camera switches views. */
+#panel, #feature-panel {
   --panel-top: 92px;
+  --panel-height: calc(100vh - var(--panel-top) - 16px);
   top: var(--panel-top);
-  max-height: calc(100vh - var(--panel-top) - 16px);
+  max-height: var(--panel-height);
 }
 
 /* The longest archive needs 694px. Trim only vertical whitespace on shorter desktops. */
-.zoom #panel-body {
-  --trim: clamp(0px, (802px - 100vh) / 9, 10px);
+#panel-body {
+  --trim: clamp(0px, (694px - var(--panel-height)) / 9, 10px);
   padding-block: calc(18px - var(--trim)) calc(22px - var(--trim));
 }
-.zoom .p-header {
+#panel-body .p-header {
   margin-bottom: calc(18px - var(--trim));
   padding-bottom: calc(14px - var(--trim));
 }
-.zoom .p-section { margin-bottom: calc(16px - var(--trim)); }
-.zoom .p-stat { padding-block: calc(8px - var(--trim) / 3); }
+#panel-body .p-section { margin-bottom: calc(16px - var(--trim)); }
+#panel-body .p-stat { padding-block: calc(8px - var(--trim) / 3); }
 
 #notice {
   position: fixed; z-index: 10; bottom: 58px; left: 50%; transform: translateX(-50%);

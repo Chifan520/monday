@@ -43,7 +43,7 @@ async function checkPanels(page, key, near) {
       row.querySelector('.p-stat-label').textContent!==p.stats[i].label ||
       row.querySelector('.p-stat-value').textContent!==p.stats[i].value)) issues.push('incomplete stats');
     const right=panel.getBoundingClientRect();
-    if (right.width!==320 || right.top!==(near ? 92 : 16) || right.bottom>innerHeight-16 ||
+    if (right.width!==320 || right.top!==92 || right.bottom>innerHeight-16 ||
       stats.at(-1).getBoundingClientRect().bottom>right.bottom || panelBody.scrollTop) issues.push('right panel overflow');
     if (near) {
       const features=PLANET_DEFS[key].features;
@@ -103,14 +103,18 @@ async function run(browser) {
   });
   await page.mouse.click(earth.x,earth.y);
   await checkPanels(page,'earth',false);
+  const archive=page.locator('#panel');
+  const mapBounds=await archive.boundingBox();
   assert.ok(await page.evaluate(()=>!zoomedPlanet && !detailModels.size));
   await shot(page,'archive');
   await page.locator('.p-subtitle-link').click();
   await checkPanels(page,'moon',false);
   assert.ok(await page.evaluate(() => !zoomedPlanet && MOON_DATA.mesh!==MOON_DATA.parentPlanet.mesh));
-  await page.locator('#panel-close').click();
+  await page.locator('.p-subtitle-link').click();
+  await checkPanels(page,'earth',false);
   await page.mouse.dblclick(earth.x,earth.y);
   await settled(page, 'earth');
+  assert.deepEqual(await archive.boundingBox(),mapBounds,'archive moved entering close-up');
   await shot(page, 'earth');
   await page.keyboard.press('h');
   assert.ok(await page.locator('#feature-panel').isHidden() && await page.locator('#panel').isHidden());
@@ -129,6 +133,7 @@ async function run(browser) {
   await page.mouse.dblclick(345,76);
   await page.waitForFunction(()=>!zoomedPlanet && !fly);
   await checkPanels(page,'earth',false);
+  assert.deepEqual(await archive.boundingBox(),mapBounds,'archive moved returning to map');
   await page.mouse.move(510,350);
   await page.mouse.down();
   await page.mouse.move(568,385,{steps:7});

@@ -96,7 +96,7 @@ async function check(browser,[name,width,height,hash]) {
       if (document.querySelector('[role=tab],[data-section],.sections') ||
         document.querySelector('.window:not([hidden])')) problems.push('多余的标签页或菜单');
       if (details) {
-        if (right.right!==innerWidth-16 || right.top!==(near ? 92 : 16) || right.width!==320 || right.bottom>innerHeight-16 ||
+        if (right.right!==innerWidth-16 || right.top!==92 || right.width!==320 || right.bottom>innerHeight-16 ||
             panelBody.clientHeight!==panelBody.scrollHeight || panelBody.querySelectorAll('.p-stat').length!==6 ||
             !panelBody.querySelector('.p-tagline') || panelBody.querySelectorAll('.p-section').length!==3)
           problems.push('右侧资料尺寸或完整性');
