@@ -23,13 +23,51 @@ async function shot(page, key) {
   await page.mouse.move(1,1);
   await page.screenshot({ path:path.join(shots, key+'.png') });
 }
+async function checkPanels(page, key, near) {
+  await page.waitForFunction(({key,near})=>panel.classList.contains('open') &&
+    !panel.inert && panelBody.querySelector('.p-en')?.textContent===key.toUpperCase() &&
+    featurePanel.classList.contains('open')===near &&
+    panel.getBoundingClientRect().right===innerWidth-16 &&
+    (near ? featurePanel.getBoundingClientRect().left===16 : featurePanel.getBoundingClientRect().right<=0),
+    {key,near});
+  const problems=await page.evaluate(({key,near})=>{
+    const issues=[];
+    const p=bodies.find(b=>planetKey(b)===key);
+    const text=sel=>panelBody.querySelector(sel)?.textContent;
+    const stats=[...panelBody.querySelectorAll('.p-stat')];
+    const paragraphs=panelBody.querySelectorAll('.p-section p');
+    if (document.querySelector('[data-section],[role=tab],.sections')) issues.push('tabs');
+    if (text('.p-name')!==p.name || text('.p-tagline')!==p.tagline ||
+      paragraphs[0]?.textContent!==p.desc || paragraphs[1]?.textContent!==p.geology) issues.push('incomplete description');
+    if (stats.length!==p.stats.length || stats.some((row,i)=>
+      row.querySelector('.p-stat-label').textContent!==p.stats[i].label ||
+      row.querySelector('.p-stat-value').textContent!==p.stats[i].value)) issues.push('incomplete stats');
+    const right=panel.getBoundingClientRect();
+    if (right.width!==320 || right.top!==16 || right.bottom>innerHeight ||
+      stats.at(-1).getBoundingClientRect().bottom>right.bottom || panelBody.scrollTop) issues.push('right panel overflow');
+    if (near) {
+      const features=PLANET_DEFS[key].features;
+      const items=[...fpBody.querySelectorAll('.fp-feature')];
+      const left=featurePanel.getBoundingClientRect();
+      if (items.length!==features.length || items.some((el,i)=>
+        el.querySelector('.fp-feature-title').textContent!==features[i].title ||
+        el.querySelector('.fp-feature-desc').textContent!==features[i].desc ||
+        el.querySelector('canvas')?.width!==48)) issues.push('incomplete feature list');
+      if (left.width!==260 || left.top!==92 || left.bottom>innerHeight ||
+        items.at(-1).getBoundingClientRect().bottom>left.bottom || fpBody.scrollTop) issues.push('left panel overflow');
+      const {x,y,size}=framing();
+      if (x-size/2<=left.right || x+size/2>=right.left || y<size/2) issues.push('body behind panel');
+    }
+    return issues;
+  },{key,near});
+  assert.deepEqual(problems,[],key+' '+problems.join(', '));
+}
 async function settled(page, key) {
   await page.waitForFunction(key => zoomedPlanet && !fly &&
     zoomedPlanet.model.userData.body.name === key && !modelRequests.size, key);
-  assert.equal(await page.locator('#target-en').textContent(), key.toUpperCase());
+  await checkPanels(page,key,true);
   assert.ok(await page.locator('#bodies').isHidden());
   assert.equal(await page.locator('#bodies [aria-pressed=true]').getAttribute('data-key'),key);
-  assert.ok(await page.locator('#panel').evaluate(p=>p.inert));
   assert.ok(await page.evaluate(() => detailModels.size <= 3 &&
     bodies.every(p => p===zoomedPlanet || p.model === p.low)));
 }
@@ -37,6 +75,7 @@ async function run(browser) {
   const page = await open(browser, {viewport:{width:1440,height:900}});
   assert.ok(await page.evaluate(()=>!zoomedPlanet && !fly && detailModels.size===0 && !modelRequests.size));
   assert.equal(await page.locator('.window:visible').count(),0);
+  assert.ok(await page.evaluate(()=>panel.inert && !document.querySelector('.open')));
   await shot(page,'landing');
   await page.locator('#settings').click();
   await page.locator('#play').click();
@@ -63,28 +102,33 @@ async function run(browser) {
     return {x:(1+p.x)*innerWidth/2,y:(1-p.y)*innerHeight/2};
   });
   await page.mouse.click(earth.x,earth.y);
-  assert.equal(await page.locator('.p-en').textContent(), 'EARTH');
+  await checkPanels(page,'earth',false);
+  assert.ok(await page.evaluate(()=>!zoomedPlanet && !detailModels.size));
+  await shot(page,'archive');
   await page.locator('.p-subtitle-link').click();
-  assert.equal(await page.locator('.p-en').textContent(), 'MOON');
+  await checkPanels(page,'moon',false);
   assert.ok(await page.evaluate(() => !zoomedPlanet && MOON_DATA.mesh!==MOON_DATA.parentPlanet.mesh));
   await page.locator('#panel-close').click();
   await page.mouse.dblclick(earth.x,earth.y);
   await settled(page, 'earth');
   await shot(page, 'earth');
+  await page.keyboard.press('h');
+  assert.ok(await page.locator('#feature-panel').isHidden() && await page.locator('#panel').isHidden());
+  await page.keyboard.press('h');
+  await checkPanels(page,'earth',true);
+  await page.locator('#panel-close').click();
+  assert.ok(await page.evaluate(()=>panel.inert && featurePanel.classList.contains('open')));
   await page.locator('#archive').click();
-  await page.locator('[data-section=stats]').click();
-  assert.equal(await page.locator('.p-stat').count(),6);
-  await page.locator('[data-section=features]').click();
-  assert.ok(await page.locator('.fp-feature').count()>=3);
+  await checkPanels(page,'earth',true);
   await page.locator('.p-subtitle-link').click();
   await settled(page, 'moon');
   assert.ok(await page.evaluate(() => camera.position.distanceTo(MOON_DATA.mesh.position)>MOON_DATA.r));
   await shot(page, 'moon');
-  await page.locator('#archive').click();
   await page.locator('.p-subtitle-link').click();
   await settled(page, 'earth');
   await page.mouse.dblclick(345,76);
   await page.waitForFunction(()=>!zoomedPlanet && !fly);
+  await checkPanels(page,'earth',false);
   await page.mouse.move(510,350);
   await page.mouse.down();
   await page.mouse.move(568,385,{steps:7});
@@ -99,11 +143,6 @@ async function run(browser) {
     await page.locator('#bodies [data-key='+key+']').click();
     await settled(page,key);
     await shot(page,key);
-    await page.locator('#archive').click();
-    assert.equal(await page.locator('.p-en').textContent(),key.toUpperCase());
-    await page.locator('[data-section=features]').click();
-    assert.ok(await page.locator('.fp-feature').count() >= 3);
-    await page.locator('#panel-close').click();
   }
   await page.keyboard.press('3');
   await settled(page,'earth');
@@ -119,21 +158,23 @@ async function run(browser) {
   assert.ok(await page.evaluate(()=>bodies.every(p=>p.model===p.low && p.mesh.visible)));
   await page.keyboard.press('3');
   await settled(page,'earth');
-  await page.locator('#archive').click();
   for (const [width,height] of [[1280,720],[1366,768],[1440,900],[1920,1080],[1024,768]]) {
     await page.setViewportSize({width,height});
-    await page.waitForFunction(()=>{
-      const r=panel.getBoundingClientRect(), {x,y,size}=framing();
-      return r.left>x+size/2 && r.right<innerWidth && r.top>0 && r.bottom<innerHeight &&
-        r.width<=302 && r.height<=innerHeight*.46 && x>size/2 && y>size/2;
-    });
+    await checkPanels(page,'earth',true);
   }
   await page.locator('#panel-close').click();
   await page.locator('#reset').click();
   await page.waitForFunction(()=>!zoomedPlanet && !fly);
+  // A single click opens the right archive exactly where Saturn sits. It must not eat the second click.
+  const saturn=await page.evaluate(()=>{
+    const p=planetMeshes.find(p=>p.en==='Saturn').mesh.position.clone().project(camera);
+    return {x:(1+p.x)*innerWidth/2,y:(1-p.y)*innerHeight/2};
+  });
+  await page.mouse.dblclick(saturn.x,saturn.y,{delay:75});
+  await settled(page,'saturn');
   await page.close();
   assert.deepEqual(errors,[]);
-  console.log('PASS: offline, overview landing, compact panels, clear view, archive, 10 close-ups, cache, Earth/Moon, picking, drag, wheel, reset, keyboard, layers, desktop windows, no JS or WebGL errors.');
+  console.log('PASS: offline, overview landing, single-click details, dual close-up panels, full text and stats, clear view, 10 close-ups, cache, Earth/Moon, picking, drag, wheel, reset, keyboard, layers, desktop windows, no JS or WebGL errors.');
 }
 (async () => {
   const browser = await chromium.launch({ headless:true });

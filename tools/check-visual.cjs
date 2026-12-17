@@ -12,10 +12,10 @@ const output = fs.mkdtempSync(path.join(os.tmpdir(),'monday-visual-'));
 const capture = process.argv.includes('--capture');
 const cases = [
   ['overview',1440,900,''],
-  ['earth',1440,900,'#earth'],
+  ['earth',1440,900,''],
   ['saturn',1440,900,'#saturn'],
   ['desktop-wide',1920,1080,''],
-  ['archive',1440,900,'#earth']
+  ['archive',1440,900,'']
 ];
 
 async function compare(page, name, actual) {
@@ -55,6 +55,11 @@ async function check(browser,[name,width,height,hash]) {
     await page.addInitScript(()=>{
       let seed=4924;
       Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+      // Capture the final positions without caching text at a fractional step of the slide.
+      // The interaction suite uses the unmodified transitions.
+      const still=new CSSStyleSheet();
+      still.replaceSync('#panel,#feature-panel { transition: none !important }');
+      document.adoptedStyleSheets=[...document.adoptedStyleSheets,still];
     });
     await page.goto(url+hash);
     await page.waitForFunction(()=>ready && paused && !fly && !modelRequests.size && notice.hidden);
@@ -62,37 +67,60 @@ async function check(browser,[name,width,height,hash]) {
       await document.fonts.ready;
       await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
     });
-    if (name==='archive') await page.locator('#archive').click();
+    if (name==='archive' || name==='earth') {
+      const {x,y}=await page.evaluate(()=>{
+        const p=planetMeshes.find(p=>p.en==='Earth').mesh.position.clone().project(camera);
+        return {x:(1+p.x)*innerWidth/2,y:(1-p.y)*innerHeight/2};
+      });
+      if (name==='archive') await page.mouse.click(x,y);
+      else await page.mouse.dblclick(x,y);
+    }
     await page.mouse.move(1,1);
-    const issues=await page.evaluate(({key,name})=>{
+    const near=name==='earth' || name==='saturn';
+    const details=near || name==='archive';
+    await page.waitForFunction(({near,details})=>!fly && !modelRequests.size && notice.hidden &&
+      !!zoomedPlanet===near && panel.classList.contains('open')===details &&
+      featurePanel.classList.contains('open')===near,{near,details});
+    await page.evaluate(async()=>{
+      await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+    });
+    const issues=await page.evaluate(({near,details,name})=>{
       const problems=[];
       const box=s=>document.querySelector(s).getBoundingClientRect();
-      const root=getComputedStyle(document.documentElement);
-      const tokens={space:'#000005',label:'#7894ba',text:'#bed4e6',accent:'#6dbcb7'};
-      for (const [token,value] of Object.entries(tokens)) {
-        if (root.getPropertyValue('--'+token).trim()!==value) problems.push('色板 '+token);
+      const style=s=>getComputedStyle(document.querySelector(s));
+      const left=box('#feature-panel'), right=box('#panel');
+      if (style('body').backgroundColor!=='rgb(0, 0, 5)' || style('#hud').fontSize!=='11px' ||
+        style('#controls').fontSize!=='10px' || !style('body').fontFamily.includes('Courier New')) {
+        problems.push('初版底色与字体');
       }
-      const top=box('header').bottom, bottom=box('footer').top;
-      const shown=s=>[...document.querySelectorAll(s)].filter(n=>n.getClientRects().length);
-      if (shown('.window').length!==(name==='archive'?1:0)) problems.push('默认窗口或档案状态异常');
-      if (box('header').height>58 || box('footer').height>48) problems.push('常驻栏高度超限');
-      if (key==='overview') {
-        if (zoomedPlanet || !orbitLines.visible || detailModels.size) problems.push('全景入口');
-        if (shown('button').length>2) problems.push('全景常驻操作过多');
+      if (document.querySelector('[role=tab],[data-section],.sections') ||
+        document.querySelector('.window:not([hidden])')) problems.push('多余的标签页或菜单');
+      if (details) {
+        if (right.right!==innerWidth-16 || right.top!==16 || right.width!==320 || right.bottom>innerHeight-16 ||
+            panelBody.clientHeight!==panelBody.scrollHeight || panelBody.querySelectorAll('.p-stat').length!==6 ||
+            !panelBody.querySelector('.p-tagline') || panelBody.querySelectorAll('.p-section').length!==3)
+          problems.push('右侧资料尺寸或完整性');
+        if (style('.p-name').fontSize!=='24px' || style('.p-section p').fontSize!=='11px')
+          problems.push('资料原版字号');
+      } else if (right.left<innerWidth) problems.push('全景自动打开了资料');
+      if (!near) {
+        if (zoomedPlanet || !orbitLines.visible || detailModels.size || left.right>0)
+          problems.push('全景或单击错误进入近景');
+        if (details && panelBody.querySelector('.p-en').textContent!=='EARTH') problems.push('单击未选中地球');
       } else {
         const {x,y,size}=framing();
-        if (planetKey(zoomedPlanet)!==key) problems.push('观测目标');
-        if (y+size/2>bottom || y-size/2<top || x-size/2<0 || x+size/2>innerWidth) problems.push('星体越界');
-        if (name==='archive') {
-          const r=box('#panel');
-          if (r.width>302 || r.height>innerHeight*.46 || r.right>=innerWidth || r.top<=0) problems.push('档案过大或贴边');
-          if (r.left<x+size/2 && r.top<y+size/2) problems.push('档案遮挡星体');
-        } else if(Math.abs(x-innerWidth/2)>1 || Math.abs(y-innerHeight/2)>1) problems.push('近景未居中');
+        if (planetKey(zoomedPlanet)!==name) problems.push('观测目标');
+        if (left.left!==16 || left.top!==92 || left.width!==260 || left.bottom>innerHeight ||
+            fpBody.clientHeight!==fpBody.scrollHeight || fpBody.children.length!==PLANET_DEFS[name].features.length ||
+            box('.fp-feature-canvas').width!==48) problems.push('左侧图鉴尺寸或完整性');
+        if (x-size/2<=left.right || x+size/2>=right.left || y-size/2<0 || y+size/2>innerHeight)
+          problems.push('面板遮挡近景');
+        if (Math.abs(x-innerWidth/2)>1 || Math.abs(y-innerHeight/2)>1) problems.push('近景未居中');
       }
       return problems;
-    },{key:hash.slice(1)||'overview',name});
+    },{near,details,name});
     assert.deepEqual(issues,[],name+' '+issues.join('、'));
-    const image=await page.screenshot({path:path.join(output,name+'.png')});
+    const image=await page.screenshot({path:path.join(output,name+'.png'),animations:'disabled'});
     if (!capture) await compare(page,name,image);
   } finally { await page.close(); }
 }

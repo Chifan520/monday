@@ -1,9 +1,12 @@
-// Illustrated feature entries are part of the same scrolling archive on every screen.
+// ── Left panel: planet feature cards ─────────────────────────────────────────
+const featurePanel = document.getElementById('feature-panel');
 const fpBody = document.getElementById('fp-body');
+
 function openFeaturePanel(p) {
-  const def = PLANET_DEFS[planetKey(p)];
+  const key = planetKey(p);
+  const def = PLANET_DEFS[key];
   const features = def ? def.features : [];
-  document.getElementById('feature-panel').hidden=!features.length;
+  if (!features.length) { featurePanel.classList.remove('open'); return; }
 
   fpBody.innerHTML = features.map(f => `
     <div class="fp-feature">
@@ -17,4 +20,8 @@ function openFeaturePanel(p) {
   fpBody.querySelectorAll('.fp-feature-canvas').forEach((canvas, i) => {
     if (def) def.drawIllo(features[i].key, canvas.getContext('2d'), 48);
   });
+
+  featurePanel.classList.add('open');
 }
+
+function closeFeaturePanel() { featurePanel.classList.remove('open'); }

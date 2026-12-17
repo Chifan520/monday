@@ -254,20 +254,24 @@ function selectNav(p) {
     btn.setAttribute('aria-pressed',String(active));
   }
 }
-function openPanel(p) {
-  renderPanel(p,false);
-}
 function resetView() {
   if (!ready) return;
   Instruments.dismiss();
+  closePanel();
   if (zoomedPlanet) zoomOut();
   else {
-    closePanel();
     beginFly(startDistance(),startElevation(),0,.7);
     planetMeshes.forEach((p,i)=>{p.phase=PLANETS[i].phase;});
   }
 }
-document.getElementById('panel-close').onclick=closePanel;
+panel.inert=true;
+featurePanel.inert=true;
+panel.setAttribute('aria-label','天体档案');
+featurePanel.setAttribute('aria-label','天体图鉴');
+const panelClose=document.getElementById('panel-close');
+panelClose.setAttribute('aria-label','关闭档案');
+enablePanelButton(panelClose);
+panelClose.onclick=closePanel;
 document.getElementById('reset').onclick=resetView;
 document.getElementById('recenter').onclick=resetView;
 document.getElementById('play').onclick=()=>{ paused=!paused; displayPlayback(); };
@@ -289,11 +293,15 @@ function getRayHit(x,y) {
 
 const pointers=new Map();
 let moved=false, lastTap=null, hover=null;
+// A delayed right-edge pick is invalid once the user starts another action.
+window.addEventListener('keydown',()=>{ lastTap=null; });
+window.addEventListener('pointerdown',e=>{ if (e.target!==canvas) lastTap=null; });
 const pinch=()=> {
   const [a,b]=pointers.values();
   return Math.hypot(a.x-b.x,a.y-b.y);
 };
 function scrollDistance(d) {
+  lastTap=null;
   if (!zoomedPlanet && !fly) targetDist=THREE.MathUtils.clamp(targetDist+d,20,520);
 }
 canvas.addEventListener('wheel',e=>{e.preventDefault();scrollDistance(e.deltaY*.14);},{passive:false});
@@ -330,7 +338,7 @@ function pointerEnd(e) {
   if (!pointers.delete(e.pointerId)) return;
   dragging=pointers.size!==0;
   canvas.style.cursor='grab';
-  if (moved || dragging || e.type==='pointercancel') return;
+  if (moved || dragging || e.type==='pointercancel') { lastTap=null; return; }
   if (Instruments.dismiss() || Instruments.restore()) { lastTap=null; return; }
   const p=getRayHit(e.clientX,e.clientY);
   const now=performance.now();
@@ -340,8 +348,16 @@ function pointerEnd(e) {
     lastTap=null;
   } else {
     lastTap={x:e.clientX,y:e.clientY,t:now,p};
-    if (p && !zoomedPlanet) openPanel(p);
-    else if (!panel.hidden) closePanel();
+    if (p && !zoomedPlanet) {
+      // A right-edge planet must still receive the second click as the archive slides in.
+      if (e.clientX>=innerWidth-panel.offsetWidth-16) {
+        const tap=lastTap;
+        setTimeout(()=>{
+          if (lastTap===tap && !dragging && !zoomedPlanet) openPanel(p);
+        },360);
+      } else openPanel(p);
+    } else if (p && zoomedPlanet && panel.inert) openPanel(p);
+    else if (!p && !zoomedPlanet) closePanel();
   }
 }
 canvas.addEventListener('pointerup',pointerEnd);
@@ -373,7 +389,7 @@ function animate(now) {
   SolarMaterials.time.value=elapsed;
   glow.material.opacity=.93+.06*Math.sin(elapsed);
   if (system.visible && step>0) COMETS.forEach(c=>updateComet(c,step*60));
-  Instruments.update();
+  Instruments.update(now);
   renderer.render(scene,camera);
 }
 

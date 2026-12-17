@@ -5,46 +5,35 @@
 <meta name="theme-color" content="#000005">
 <title>Solar System 3D</title>
 <link rel="stylesheet" href="src/solar.css">
+<link rel="stylesheet" href="src/navigation.css">
 </head>
 <body>
-<canvas id="labels" aria-hidden="true"></canvas>
-<header>
-  <h1>
-    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true">
-      <circle cx="10" cy="10" r="4"/><path d="M10 1v3m0 12v3M1 10h3m12 0h3M4 4l2 2m8 8 2 2M4 16l2-2m8-8 2-2"/>
-    </svg>
-    <span id="target-en">SOLAR SYSTEM · 3D</span>
-  </h1>
-  <span id="target-name" class="near"></span>
-</header>
-<main>
-  <div id="notice" role="status">正在载入星图</div>
-  <aside id="panel" class="window" aria-label="天体档案" inert hidden>
-    <div class="bar">
-      <span class="p-name"></span><span class="p-en"></span>
-      <button id="panel-close" aria-label="关闭档案">×</button>
-    </div>
-    <div class="sections" role="group" aria-label="档案内容">
-      <button data-section="description" aria-pressed="true">概况</button>
-      <button data-section="geology" aria-pressed="false">结构</button>
-      <button data-section="stats" aria-pressed="false">数据</button>
-      <button data-section="features" aria-pressed="false">图鉴</button>
-    </div>
-    <div id="panel-scroll" tabindex="0">
-      <div id="panel-body"></div>
-      <section id="feature-panel" aria-label="天体特征" hidden><div id="fp-body"></div></section>
-    </div>
-    <div class="links">
-      <button class="p-subtitle-link" hidden></button>
-      <button class="focus-action">进入近景</button>
-    </div>
-  </aside>
-</main>
-<footer>
-  <div class="hint">
-    <span class="map">拖动旋转　·　滚轮缩放　·　单击查看详情　·　双击进入近景</span>
-    <span class="near">拖动旋转　·　双击空白处或按 Esc 返回</span>
+<div id="hud">☀ &nbsp;SOLAR SYSTEM &nbsp;·&nbsp; 3D<br><span id="fps">—</span> FPS</div>
+<div id="hint"></div>
+<div id="controls">拖拽旋转 &nbsp;·&nbsp; 滚轮缩放 &nbsp;·&nbsp; 点击行星查看详情 &nbsp;·&nbsp; 双击行星放大 &nbsp;·&nbsp; 双击空白返回</div>
+
+<!-- label canvas on top -->
+<canvas id="labels" style="position:fixed;top:0;left:0;pointer-events:none;z-index:5;"></canvas>
+
+<!-- detail panel right -->
+<div id="panel">
+  <div id="panel-topbar">
+    <span id="panel-system-id">SYS · PLANET-DB · v2.4</span>
+    <div id="panel-close">✕</div>
   </div>
+  <div id="panel-body"></div>
+</div>
+
+<!-- feature panel left (visible only when zoomed) -->
+<div id="feature-panel">
+  <div id="fp-topbar">
+    <span id="fp-system-id">FEATURES · ANALYSIS</span>
+  </div>
+  <div id="fp-body"></div>
+</div>
+
+<div id="notice" role="status">正在载入星图</div>
+<footer>
   <div class="actions">
     <button id="reset" class="near">返回全景</button>
     <button id="archive" class="near" aria-controls="panel" aria-expanded="false">天体档案</button>

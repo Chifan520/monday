@@ -1,58 +1,67 @@
-// One small, paged archive for both system-map picks and close-ups.
-const sections=[...document.querySelectorAll('.sections button')];
-function closePanel() {
-  if (panel.hidden) return;
-  const archive=document.getElementById('archive');
-  if (panel.contains(document.activeElement)) {
-    (zoomedPlanet ? archive : document.getElementById('catalog')).focus({preventScroll:true});
-  }
-  panel.hidden=true;
-  fitObservation();
-  panel.inert=true;
-  archive.setAttribute('aria-expanded','false');
+// ── Shared planet detail panel renderer ──────────────────────────────────────
+// Single source of truth for the right-panel HTML. Both overview "click" and
+// zoom-mode open through renderPanel(), differing only in the navigation link
+// callback (switch panel vs switch zoom target).
+//
+// Depends on globals defined elsewhere: panel, panelBody, moonEntries,
+// planetMeshes, openPanel (overview.js), switchZoomTarget (zoom.js).
+
+function getMoonForPlanet(p) {
+  return moonEntries.find(m => m.parentPlanet === p || m.parentPlanetName === (p.en || '')) || null;
+}
+
+function getPlanetForMoon(p) {
+  if (p.parentPlanet) return p.parentPlanet;
+  if (p.parentPlanetName) return planetMeshes.find(pp => pp.en === p.parentPlanetName) || null;
+  return null;
 }
 
 function renderPanel(p, zoomMode) {
-  Instruments.dismiss();
-  Instruments.inspect(p);
-  panel.classList.toggle('left',!zoomMode && p.mesh.position.clone().project(camera).x>0);
-  panel.querySelector('.p-name').textContent=p.name;
-  panel.querySelector('.p-en').textContent=p.en.toUpperCase();
+  const moon = getMoonForPlanet(p);
+  const parentPlanet = getPlanetForMoon(p);
 
-  const other=p.parentPlanet || moonEntries.find(m=>m.parentPlanet===p);
-  const link=panel.querySelector('.p-subtitle-link');
-  link.hidden=!other;
-  if (other) {
-    link.textContent=other.name+' '+other.en.toUpperCase();
-    link.onclick=()=>zoomMode ? switchZoomTarget(other) : openPanel(other);
+  let subtitleHTML = '';
+  if (moon) {
+    subtitleHTML = `<span class="p-subtitle-link" data-target="moon">月球 MOON</span>`;
+  } else if (parentPlanet) {
+    subtitleHTML = `<span class="p-subtitle-link" data-target="planet">${parentPlanet.name} ${parentPlanet.en.toUpperCase()}</span>`;
   }
-  const action=panel.querySelector('.focus-action');
-  action.hidden=zoomMode;
-  action.onclick=()=>zoomToPlanet(p);
-  const features=document.getElementById('feature-panel');
-  let illustrated=false;
-  function show(section) {
-    for (const button of sections) button.setAttribute('aria-pressed',String(button.dataset.section===section));
-    if (section==='features' && !illustrated) {
-      openFeaturePanel(p);
-      illustrated=true;
-    }
-    features.hidden=section!=='features';
-    panelBody.hidden=!features.hidden;
-    if (section==='stats') {
-      panelBody.innerHTML=p.stats.map(s=>`
-        <div class="p-stat"><span class="p-stat-label">${s.label}</span><span class="p-stat-value">${s.value}</span></div>
-      `).join('');
-    } else if (features.hidden) {
-      panelBody.textContent=section==='description' ? p.desc : p.geology;
-    }
-    document.getElementById('panel-scroll').scrollTop=0;
+
+  panelBody.innerHTML = `
+    <div class="p-header">
+      <div class="p-name-row">
+        <span class="p-name">${p.name}</span>
+        ${subtitleHTML}
+      </div>
+      <div class="p-en">${p.en.toUpperCase()}</div>
+      <div class="p-tagline">${p.tagline}</div>
+    </div>
+    <div class="p-section">
+      <div class="p-section-title">概述</div>
+      <p>${p.desc}</p>
+    </div>
+    <div class="p-section">
+      <div class="p-section-title">地形与地质</div>
+      <p>${p.geology}</p>
+    </div>
+    <div class="p-section">
+      <div class="p-section-title">天体物理数据</div>
+      <div class="p-stats">
+        ${p.stats.map(s => `
+          <div class="p-stat">
+            <div class="p-stat-label">${s.label}</div>
+            <div class="p-stat-value">${s.value}</div>
+          </div>`).join('')}
+      </div>
+    </div>`;
+
+  const link = panelBody.querySelector('.p-subtitle-link');
+  if (link) {
+    link.addEventListener('click', () => {
+      if (moon) zoomMode ? switchZoomTarget(moon) : openPanel(moon);
+      else if (parentPlanet) zoomMode ? switchZoomTarget(parentPlanet) : openPanel(parentPlanet);
+    });
   }
-  for (const button of sections) button.onclick=()=>show(button.dataset.section);
-  show('description');
-  panel.inert=false;
-  panel.hidden=false;
-  fitObservation();
-  document.getElementById('archive').setAttribute('aria-expanded',String(zoomMode));
-  document.getElementById('panel-close').focus({preventScroll:true});
+
+  panel.classList.add('open');
 }

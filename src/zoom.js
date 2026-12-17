@@ -37,18 +37,12 @@ function showModel(p, model) {
   model.userData.portrait.value = portrait;
 }
 
-// The same centered desktop framing applies at every window size.
+// Keep the original side panels clear of the globe. Hiding a panel never moves the camera.
 function framing() {
   const w=innerWidth,h=innerHeight;
-  const field=zoomedPlanet && !panel.hidden ? w-354 : w;
-  const size=Math.max(64,Math.min(field*.82,h*.76,h-104));
-  return {x:Math.min(w*.5,field-size*.5-12), y:h*.5, size};
-}
-function fitObservation() {
-  if (!zoomedPlanet) return;
-  targetDist=closeDistance(zoomedPlanet);
-  if (fly) fly.target=targetDist;
-  else camDist=targetDist;
+  const left=16+260+16, right=w-16-320-16;
+  const size=Math.max(64,Math.min(right-left,h*.76,h-104));
+  return {x:Math.min(w*.5,right-size*.5), y:h*.5, size};
 }
 function closeDistance(p) {
   const radius=p.r*(p.en==='Saturn' ? 2.22 : 1);
@@ -68,7 +62,6 @@ function zoomToPlanet(p, instant=false) {
     openPanelForZoom(p);
     return;
   }
-  closePanel();
   const previous = zoomedPlanet || departing;
   departing = null;
   if (!previous && !home) home = { x:rotX, y:rotY, dist:targetDist };
@@ -88,7 +81,7 @@ function zoomToPlanet(p, instant=false) {
     portrait=1;
   }
   beginFly(closeDistance(p), p.en==='Saturn' ? .34 : .13, 0, instant ? 0 : previous ? .52 : 1.05);
-  Instruments.subject(p);
+  openPanelForZoom(p);
   selectNav(p);
   setNotice('正在载入高清模型');
   loadDetail(key).then(model => {
@@ -110,8 +103,8 @@ function zoomOut() {
   showModel(departing,departing.low);
   document.body.classList.remove('zoom');
   Instruments.dismiss();
-  Instruments.subject(null);
-  closePanel();
+  closeFeaturePanel();
+  featurePanel.inert=true;
   selectNav(null);
   setNotice('');
   beginFly(home.dist, home.x, home.y, .92);

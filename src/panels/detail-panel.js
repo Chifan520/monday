@@ -1,7 +1,36 @@
-// ── Right panel: planet detail / stats (zoom mode entry) ─────────────────────
-// Delegates to the shared renderer in panel.js; differs from the overview click
-// only in the navigation-link callback (switch zoom target vs switch panel).
+// Keep the original two renderers and their .open transitions in sync with navigation.
+function openPanel(p) {
+  Instruments.dismiss();
+  Instruments.inspect(p);
+  renderPanel(p, !!zoomedPlanet);
+  panel.inert = false;
+  panelBody.scrollTop = 0;
+  const link = panelBody.querySelector('.p-subtitle-link');
+  if (link) enablePanelButton(link);
+  document.getElementById('archive').setAttribute('aria-expanded', 'true');
+}
 
 function openPanelForZoom(p) {
-  renderPanel(p, true);
+  openPanel(p);
+  openFeaturePanel(p);
+  featurePanel.inert = false;
+  fpBody.scrollTop = 0;
+}
+
+function closePanel() {
+  panel.classList.remove('open');
+  panel.inert = true;
+  document.getElementById('archive').setAttribute('aria-expanded', 'false');
+}
+
+// The original close control and Earth/Moon links have custom styling.
+function enablePanelButton(element) {
+  element.setAttribute('role', 'button');
+  element.tabIndex = 0;
+  element.addEventListener('keydown', event => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      element.click();
+    }
+  });
 }

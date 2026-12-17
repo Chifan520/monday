@@ -1,0 +1,43 @@
+/* Desktop commands added after the original star map. Keep solar.css unchanged. */
+#space, #labels { position: fixed; inset: 0; width: 100%; height: 100%; }
+#space { touch-action: none; cursor: grab; }
+.clear :is(#hud, #controls, #labels, #panel, #feature-panel, footer) { visibility: hidden; }
+#notice {
+  position: fixed; z-index: 10; bottom: 58px; left: 50%; transform: translateX(-50%);
+  pointer-events: none; color: #9fbad0; font: 12px "Courier New", monospace;
+}
+
+/* Keep the original view at rest. Show the extra commands on pointer or keyboard access. */
+footer {
+  position: fixed; z-index: 20; right: 20px; bottom: 0; padding: 0 0 12px;
+  font: 10px/2 "Courier New", monospace; color: rgba(180,210,255,.6); letter-spacing: 1px;
+}
+#panel.open ~ footer { right: 350px; }
+footer:not(:hover):not(:has(:focus-visible, .window:not([hidden]))) { opacity: 0; }
+footer button {
+  cursor: pointer; border: 0; background: none; color: inherit; font: inherit;
+  letter-spacing: inherit; min-height: 36px;
+}
+footer button:hover, footer button:focus-visible, footer button[aria-expanded=true] { color: #d3edff; }
+footer :focus-visible { outline: 1px solid #6dbcb7; outline-offset: -1px; }
+footer [hidden], body:not(.zoom) footer .near, .zoom footer .map { display: none; }
+.actions { display: flex; gap: 8px; }
+.actions button { padding: 0 8px; min-height: 40px; min-width: 44px; }
+.window {
+  position: absolute; right: 0; bottom: 100%; padding: 10px; width: 162px;
+  font-size: 11px; background: rgba(1,10,22,.92); color: #a1c7d3;
+  border: 1px solid rgba(78,170,172,.19); border-radius: 5px;
+}
+#bodies:not([hidden]) { display: grid; grid-template-columns: repeat(2,1fr); width: 178px; }
+#bodies button { min-height: 38px; }
+#bodies button[aria-pressed=true] { color: #6dbcb7; }
+#options button:not(#plus,#minus) {
+  width: 100%; text-align: left; display: flex; justify-content: space-between; align-items: center; padding: 0 12px;
+}
+#options :is(#names,#orbits)::after {
+  content: ""; width: 5px; height: 5px; border-radius: 50%; border: 1px solid #588087;
+}
+#options :is(#names,#orbits)[aria-pressed=true]::after { background: #6dbcb7; border-color: #6dbcb7; }
+.scale { display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+.scale button { width: 38px; font-size: 17px; }
+#options kbd { color: #7894ba; }

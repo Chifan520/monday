@@ -23,6 +23,8 @@ BLENDER=/Applications/Blender.app/Contents/MacOS/Blender
 "$BLENDER" -b --factory-startup --disable-autoexec --python-exit-code 1 "$MODEL/SolarSystem.blend" -P "$MODEL/scripts/export_web.py" -- "$PWD/assets/solar"
 ```
 
+导出后打开[星图](../../solar-system.html)，双击天体，在左侧图鉴和右侧资料同时展开时检查取景。核对[地球大气边缘](../design/reference/earth.png)、[土星完整环系](../design/reference/saturn.png)和太阳日珥。地月切换后确认模型和两侧资料对应同一天体。网页动效验证见[验收说明](../testing/verification.md)。
+
 ## 重建和版本管理
 
 `scripts/build.py` 用于从原始贴图重新生成初版模型。日常编辑只需要上面的导出命令。默认遇到同名工程会停止，显式传入 `-- --replace` 会覆盖保存的模型和手工修改。重新建模前请保留 Git 提交。
