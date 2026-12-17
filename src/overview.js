@@ -136,7 +136,7 @@ function buildOrbits() {
       varying float vEdge;
       varying float vFade;
       void main(){
-        gl_FragColor=vec4(.04,.68,.65,.275*vFade*(1.-smoothstep(.0,1.,abs(vEdge))));
+        gl_FragColor=vec4(.04,.68,.65,.16*vFade*(1.-smoothstep(.0,1.,abs(vEdge))));
       }`
   }));
   system.add(orbitLines);
