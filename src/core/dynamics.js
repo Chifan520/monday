@@ -181,7 +181,12 @@ const SolarDynamics = (() => {
       float f=clamp(heat*.91+.48*convection+.14*cell-.28,0.,1.);
       vec3 hot=mix(vec3(.69,.064,.006),vec3(1.13,.41,.035),smoothstep(.04,.52,f));
       hot=mix(hot,vec3(1.16,.99,.69),smoothstep(.47,.94,f));
-      return hot*(.74+.26*sqrt(limb))+vec3(.35,.31,.097)*pow(1.-limb,6.);
+      vec3 closeUp=hot*(.74+.26*sqrt(limb))+vec3(.35,.31,.097)*pow(1.-limb,6.);
+      if (sceneLight>=1.) return closeUp;
+      float activity=(heat-.52)*.66+(convection-.55)*.44+.12*cell;
+      vec3 radiant=mix(vec3(.968,.613,.282),vec3(.937,.741,.449),smoothstep(-.23,.93,limb));
+      radiant+=vec3(.132,.52,.48)*activity*1.08;
+      return mix(radiant,closeUp,sceneLight);
     }
   `;
 
@@ -223,6 +228,9 @@ const SolarDynamics = (() => {
       float rays=falloff*(.20+.5*plume+stream*.74+fine*.45);
       vec3 fire=vec3(1.,.31,.045)*max(0.,rays)+vec3(.73,.59,.29)*exp(-94.*h);
       fire*=mix(.48+.32*plume,1.,detail);
+      float pulse=.082*sin(p.x*3.+p.y*1.9+time*1.3)+.064*sin(p.y*5.-time*.82);
+      vec3 edge=vec3(.364,.293,.15)*exp(-h*23.)*(1.+pulse+.27*flow.x);
+      fire=mix(edge,fire,smoothstep(.35,1.,sceneLight));
       // Extinguish the entire ray before the mesh ends. A black pixel with
       // opaque alpha here would still reveal the sphere in the compositor.
       fire*=1.-smoothstep(.10,.25,h);
@@ -257,9 +265,9 @@ const SolarDynamics = (() => {
           }`,
         fragmentShader:`
           varying float heat,facing;
-          uniform float brightness,wideBrightness,visibility,detail;
+          uniform float brightness,wideBrightness,visibility,detail,sceneLight;
           void main() {
-            float strength=mix(wideBrightness,brightness,detail);
+            float strength=mix(wideBrightness,brightness,detail)*smoothstep(.36,.92,sceneLight);
             gl_FragColor=vec4(1.,.22+.35*heat,.03,strength*heat*facing*visibility);
           }
         `

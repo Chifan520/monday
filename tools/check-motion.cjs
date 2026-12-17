@@ -51,7 +51,9 @@ function measureMotion() {
     const ndc=center.project(camera);
     const x=(1+ndc.x)*w/2, y=(1+ndc.y)*h/2;
     const focal=camera.projectionMatrix.elements[5]*h/2;
-    const radius=focal*p.r/Math.sqrt(z*z-p.r*p.r);
+    // The solar mesh, corona and picking silhouette share the same map scale.
+    const worldRadius=p.r*p.mesh.scale.x;
+    const radius=focal*worldRadius/Math.sqrt(z*z-worldRadius*worldRadius);
     function region(name,inner,outer) {
       const r=outer*radius;
       let n=0,total=0;
@@ -144,6 +146,7 @@ async function run(browser) {
   const subjects=await page.evaluate(()=>bodies.map(planetKey));
   assert.equal(subjects.length,10);
   assert.deepEqual(await page.evaluate(()=>[camDist,rotX,rotY,camera.fov]),[98.125,.375,0,45]);
+  assert.equal(await page.evaluate(()=>SUN_DATA.mesh.scale.x),.655);
   await checkFrame(page,'overview');
   await checkPlayback(page);
   assert.deepEqual(loads,['overview.glb.js']);

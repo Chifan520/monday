@@ -2,6 +2,11 @@
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(45,innerWidth/innerHeight,.04,3000);
 const renderer = new THREE.WebGLRenderer({alpha:true,antialias:false,powerPreference:'high-performance'});
+// Keep meshes with equal depth in scene order when swapping materials.
+// Opaque surfaces write depth first. Clouds and rings still sort back to front.
+const byLayer=(a,b)=>a.renderOrder-b.renderOrder;
+renderer.setOpaqueSort(byLayer);
+renderer.setTransparentSort((a,b)=>byLayer(a,b) || b.z-a.z);
 const canvas = renderer.domElement;
 canvas.id = 'space';
 document.body.appendChild(canvas);
@@ -20,6 +25,7 @@ let camDist = startDistance(), targetDist = camDist;
 let rotX = startElevation(), rotY = 0, velX = 0, velY = 0;
 let dragging = false, paused = matchMedia("(prefers-reduced-motion: reduce)").matches, elapsed = 0, ready = false;
 const glow = SolarMaterials.corona();
+const solarMapScale = .655;
 
 function startDistance() { return Math.max(88,157*innerHeight/innerWidth); }
 function startElevation() { return .375; }
@@ -35,18 +41,32 @@ function updateResolution() {
   canvas.style.transform=scale===1 ? '' : 'scale('+scale+')';
 }
 
-// Prime the most expensive surface programs with the resident meshes only.
-// One clipped pass before the first frame avoids compiling their isolated
-// draw state in a moving shot. No detail files or extra buffers are needed.
+// Exercise the isolated draw order for each expensive portrait before the
+// first flight, using only the resident map meshes and a single clipped pixel.
 function primeSurfaces() {
   updateCamera(0);
   system.visible=false;
-  renderer.setScissor(0,0,1,1);
+  for (const p of bodies) p.mesh.visible=false;
+  renderer.setScissor(Math.floor(innerWidth/2),Math.floor(innerHeight/2),1,1);
   renderer.setScissorTest(true);
   try {
-    for (const p of bodies) p.mesh.visible=['sun','earth','jupiter'].includes(planetKey(p));
-    renderer.render(scene,camera);
+    SolarMaterials.solarView.value=.5;
+    for (const p of bodies) {
+      const key=planetKey(p);
+      if (!['sun','earth','jupiter','saturn'].includes(key)) continue;
+      const shell=SolarMaterials.addAtmosphere(key,p.low);
+      p.mesh.visible=true;
+      p.low.userData.detail.value=.5;
+      try {
+        renderer.render(scene,camera);
+      } finally {
+        p.low.userData.detail.value=0;
+        if (shell) shell.visible=false;
+      }
+      p.mesh.visible=false;
+    }
   } finally {
+    SolarMaterials.solarView.value=0;
     renderer.setScissorTest(false);
     system.visible=true;
     for (const p of bodies) p.mesh.visible=true;
@@ -122,7 +142,11 @@ function buildSky() {
     if (i%6===0) rgb.push(b,.86*b,.64*b);
     else rgb.push(.64*b,.81*b,b);
   }
-  scene.add(particles(xyz,rgb,1.05,.73,false));
+  const stars=particles(xyz,rgb,1.05,.73,false);
+  // The star field surrounds the camera. Its centre is not a useful sort
+  // depth and must not cross the rings and clouds as the camera moves.
+  stars.renderOrder=-1;
+  scene.add(stars);
 }
 
 function orbitalPoint(p, angle, out) {
@@ -150,10 +174,11 @@ function buildOrbits() {
   geo.setAttribute('edge',new THREE.Float32BufferAttribute(sides,1));
   geo.setIndex(indices);
   orbitLines=new THREE.Mesh(geo,new THREE.ShaderMaterial({
-    uniforms:{viewport:{value:viewport},systemOpacity},
+    uniforms:{viewport:{value:viewport},systemOpacity,solarRadius:{value:SUN_DATA.r}},
     transparent:true,depthWrite:false,side:THREE.DoubleSide,
     vertexShader:`
       uniform vec2 viewport;
+      uniform float solarRadius;
       attribute vec3 slope;
       attribute float edge;
       varying float vEdge;
@@ -167,6 +192,10 @@ function buildOrbits() {
         gl_Position=p;
         vEdge=edge;
         vFade=smoothstep(20.,80.,(1.-abs(p.y/p.w))*viewport.y*.5);
+        // Gently hide foreground orbit strips where they cross the Sun.
+        vec3 ray=normalize((modelViewMatrix*vec4(position,1.)).xyz);
+        float radial=length(cross(ray,viewMatrix[3].xyz))/solarRadius;
+        vFade*=smoothstep(.988,1.145,radial);
       }`,
     fragmentShader:`
       uniform float systemOpacity;
@@ -341,12 +370,18 @@ function displayPlayback() {
 }
 const raycaster = new THREE.Raycaster();
 const mouse = new THREE.Vector2();
-function getRayHit(x,y) {
+function getRayHit(x,y,includeRings=false) {
   mouse.set(x/innerWidth*2-1,1-y/innerHeight*2);
   raycaster.setFromCamera(mouse,camera);
   const candidates = zoomedPlanet ? [zoomedPlanet] : bodies;
   const hits=raycaster.intersectObjects(candidates.map(p=>p.model.userData.body),false);
-  return hits.length ? candidates.find(p=>p.model.userData.body===hits[0].object) : null;
+  if (hits.length) return candidates.find(p=>p.model.userData.body===hits[0].object);
+  if (includeRings) {
+    const saturn=planetMeshes.find(p=>p.en==='Saturn');
+    const rings=saturn.model.getObjectByName('rings_low');
+    if (rings && raycaster.intersectObject(rings,false).length) return saturn;
+  }
+  return null;
 }
 
 const pointers=new Map();
@@ -362,7 +397,74 @@ function scrollDistance(d) {
   lastTap=null;
   if (!zoomedPlanet && !fly) targetDist=THREE.MathUtils.clamp(targetDist+d,20,520);
 }
-canvas.addEventListener('wheel',e=>{e.preventDefault();scrollDistance(e.deltaY*.14);},{passive:false});
+function bindWheelZoom() {
+  let gesture=null, ignoreOutwardUntil=0;
+  function cancel() { gesture=null; }
+  function onWheel(e) {
+    e.preventDefault();
+    if (!ready || dragging || !e.deltaY || (fly && !zoomedPlanet && !departing)) return;
+    lastTap=null;
+    const unit=e.deltaMode===1 ? 18 : e.deltaMode===2 ? innerHeight : 1;
+    const pixels=e.deltaY*unit, inward=pixels<0, now=performance.now();
+    // Ignore the tail of a touchpad gesture after landing back on the map.
+    if (!inward && !zoomedPlanet) {
+      cancel();
+      if (departing || now<ignoreOutwardUntil) ignoreOutwardUntil=now+185;
+      else scrollDistance(pixels*.14);
+      return;
+    }
+    if (inward && zoomedPlanet) return cancel();
+
+    // Keep the initial pick and map pose even as the target moves under the cursor.
+    const {clientX:x,clientY:y}=e;
+    if (!gesture || gesture.inward!==inward || now-gesture.at>520 ||
+        Math.hypot(gesture.x-x,gesture.y-y)>24) {
+      const hit=departing || zoomedPlanet || getRayHit(x,y,true);
+      // A pause resets the deltas, but returning from a series of slow
+      // notches over the same target should still restore the initial pose.
+      const origin=gesture && gesture.hit===hit ? gesture.origin : overviewPose();
+      gesture={x,y,hit,inward,total:0,origin};
+    }
+    gesture.at=now;
+    gesture.total+=Math.abs(pixels);
+    const {hit,total,origin}=gesture;
+    if (!inward) {
+      if (total<58) return;
+      ignoreOutwardUntil=now+185;
+      cancel();
+      zoomOut();
+      if (!home.archive) closePanel();
+      return;
+    }
+
+    // Small deltas over the Sun still zoom the map. From empty space, keep
+    // zooming towards its centre until the solar portrait can take over.
+    if (!departing && (!hit || hit===SUN_DATA)) {
+      const threshold=Math.max(closeDistance(SUN_DATA)*1.94,startDistance()*.41);
+      if (targetDist+pixels*.14>threshold && (!hit || total<190)) {
+        scrollDistance(pixels*.14);
+        return;
+      }
+    } else if (!departing && total<86) return;
+    ignoreOutwardUntil=0;
+    cancel();
+    zoomFromWheel(hit || SUN_DATA,origin,{x,y});
+  }
+  canvas.addEventListener('wheel',onWheel,{passive:false});
+  // A side panel can slide under the pointer. Let it keep its native scroll
+  // whenever the text overflows, or the reader has moved to another location.
+  for (const [side,text] of [[featurePanel,fpBody],[panel,panelBody]]) {
+    side.addEventListener('wheel',e=>{
+      const pointer=home?.pointer;
+      if (!pointer || !zoomedPlanet || e.deltaY<=0 || text.scrollHeight>text.clientHeight+1) return;
+      if (Math.hypot(pointer.x-e.clientX,pointer.y-e.clientY)<=24) onWheel(e);
+    },{passive:false});
+  }
+  window.addEventListener('pointerdown',cancel);
+  window.addEventListener('keydown',cancel);
+  window.addEventListener('resize',cancel);
+}
+bindWheelZoom();
 canvas.addEventListener('pointerdown',e=>{
   if (e.button!==0 || !ready) return;
   hover=null;
@@ -422,6 +524,22 @@ canvas.addEventListener('pointerup',pointerEnd);
 canvas.addEventListener('pointercancel',pointerEnd);
 canvas.addEventListener('pointerleave',()=>{hover=null;});
 
+function updateSun() {
+  if (!SUN_DATA.mesh.visible) return;
+  // The flight interpolates distance logarithmically. Use the same curve for
+  // the disc, limb and scattered light, including manual zoom and reversals.
+  const near=closeDistance(SUN_DATA), far=startDistance();
+  const distance=focus.lengthSq()===0 ? camDist : camera.position.length();
+  const amount=near<far ? THREE.MathUtils.clamp(
+    Math.log(far/Math.max(distance,near))/Math.log(far/near),0,1
+  ) : SUN_DATA.model.userData.portrait.value;
+  const scale=Math.pow(solarMapScale,1-amount);
+  SolarMaterials.solarView.value=amount;
+  SUN_DATA.mesh.scale.setScalar(scale);
+  orbitLines.material.uniforms.solarRadius.value=SUN_DATA.r*scale;
+  glow.material.uniforms.opacity.value=(.93+.06*Math.sin(elapsed))*SUN_DATA.model.userData.visibility.value;
+}
+
 let last=performance.now();
 function animate(now) {
   requestAnimationFrame(animate);
@@ -439,7 +557,8 @@ function animate(now) {
   }
   updateCamera(dt);
   updateResolution();
-  fadeSystem(1-THREE.MathUtils.smoothstep(portrait,.015,isolateAt));
+  const nearSun=(zoomedPlanet || departing)===SUN_DATA;
+  fadeSystem(1-THREE.MathUtils.smoothstep(portrait,.015,nearSun ? .61 : isolateAt));
   for (const p of bodies) {
     const selected=p===zoomedPlanet || p===departing;
     p.mesh.visible=system.visible || selected;
@@ -448,7 +567,7 @@ function animate(now) {
     p.axis.rotation.y+=step*(.08-.043*p.model.userData.portrait.value);
   }
   SolarMaterials.time.value=elapsed;
-  glow.material.opacity=(.93+.06*Math.sin(elapsed))*SUN_DATA.model.userData.visibility.value;
+  updateSun();
   if (system.visible && step>0) COMETS.forEach(c=>updateComet(c,step*60));
   Instruments.update(now);
   renderer.render(scene,camera);

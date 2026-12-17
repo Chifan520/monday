@@ -35,7 +35,8 @@ async function run(browser) {
         const snapshot=(dt)=>({
           dt, amount:portrait, detail:p.model.userData.detail.value,
           angle:p.axis.rotation.y+p.model.rotation.y, distance:camDist,
-          surrounding:systemOpacity.value
+          surrounding:systemOpacity.value, radius:p.mesh.scale.x,
+          light:p.model.userData.sceneLight.value
         });
         let last=await frame();
         frames.push(snapshot(0));
@@ -60,6 +61,14 @@ async function run(browser) {
       assert.ok(Math.abs(frames.at(-1).distance-expected)<1e-6,name+' lens distance');
       assert.ok(frames.some(f=>f.detail>0 && f.detail<1),name+' missed detail blend');
       assert.ok(frames.some(f=>f.surrounding>0 && f.surrounding<1),name+' background popped');
+      if (key==='sun') {
+        // Starting at the default map distance, lighting and apparent radius
+        // should track this same flight, even when the physical mesh changes.
+        for (const f of frames) {
+          assert.ok(Math.abs(f.light-f.amount)<1e-6,name+' light discontinuity');
+          assert.ok(Math.abs(f.radius-Math.pow(.655,1-f.amount))<1e-6,name+' radius discontinuity');
+        }
+      }
       const direction=entering ? 1 : -1;
       for(let i=1;i<frames.length;i++){
         const a=frames[i-1], b=frames[i];

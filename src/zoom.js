@@ -88,7 +88,11 @@ function beginFly(distance, x, y, duration) {
   velX = velY = 0;
 }
 
-function zoomToPlanet(p, instant=false) {
+function overviewPose() {
+  return {x:rotX, y:rotY, dist:targetDist, archive:!panel.inert};
+}
+
+function zoomToPlanet(p, instant=false, origin=null) {
   Instruments.dismiss();
   if (zoomedPlanet === p) {
     openPanelForZoom(p);
@@ -96,7 +100,7 @@ function zoomToPlanet(p, instant=false) {
   }
   const previous = zoomedPlanet || departing;
   departing = null;
-  if (!previous && !home) home = { x:rotX, y:rotY, dist:targetDist };
+  if (!previous && !home) home = origin || overviewPose();
   if (previous && previous!==p) {
     showModel(previous, previous.low);
     present(previous,0,0);
@@ -118,7 +122,7 @@ function zoomToPlanet(p, instant=false) {
   loadDetail(key).then(model => {
     if (zoomedPlanet !== p) return;
     if (model!==p.model) model.userData.detail.value=immediate ? 1 : 0;
-    if (immediate || portrait>=isolateAt) {
+    if (immediate) {
       showModel(p,model);
       present(p,portrait,0);
     }
@@ -127,6 +131,21 @@ function zoomToPlanet(p, instant=false) {
     console.warn(err);
     if (zoomedPlanet === p) setNotice('高清模型未能载入，正在显示全景模型');
   });
+}
+
+function zoomFromWheel(p, origin, pointer) {
+  const from=targetDist;
+  zoomToPlanet(p,false,origin);
+  home.pointer=pointer;
+  if (!fly?.duration) return;
+  // Carry the map's existing inward movement into the flight to the Sun.
+  // Use a bounded initial slope so the interpolation can only approach its target.
+  const travel=Math.log(Math.max(1,camDist/fly.target));
+  fly.duration=Math.min(.98,.57+.15*travel);
+  if (p===SUN_DATA && travel>0) {
+    const speed=7*(camDist-from)/camDist;
+    fly.slope=THREE.MathUtils.clamp(speed*fly.duration/travel,0,1.8);
+  }
 }
 
 function switchZoomTarget(p) { zoomToPlanet(p); }
@@ -150,7 +169,7 @@ function updateCamera(dt) {
   if (fly) {
     fly.t += Math.min(dt,.05);
     const u = fly.duration ? Math.min(1,fly.t/fly.duration) : 1;
-    const e = u*u*(3-2*u);
+    const e = u*u*(3-2*u)+(fly.slope || 0)*u*(1-u)*(1-u);
     // Interpolate apparent scale and position together. This avoids nearly
     // all of the growth of a small planet happening in the last few frames.
     const ratio=fly.target/fly.distance;
@@ -183,7 +202,10 @@ function updateCamera(dt) {
   }
   if (zoomedPlanet) {
     const high=detailModels.get(planetKey(zoomedPlanet));
-    if (high && portrait>=isolateAt) showModel(zoomedPlanet,high);
+    // Avoid changing the whole draw list and binding the HD mesh on the
+    // same frame. The Sun keeps its neighbours longer, past the swap.
+    const isolated=!system.visible || zoomedPlanet===SUN_DATA || !fly;
+    if (high && portrait>=isolateAt && isolated) showModel(zoomedPlanet,high);
     present(zoomedPlanet,portrait,dt);
     if (zoomedPlanet.model===zoomedPlanet.low && (!fly || fly.t>.4) &&
         modelRequests.has(planetKey(zoomedPlanet)) && notice.hidden) setNotice('正在载入高清模型');

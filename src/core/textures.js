@@ -33,7 +33,7 @@ const SolarMaterials = (() => {
     varying vec3 vN, vEye, vLight, vOffset;
     uniform sampler2D albedo, overviewMap;
     uniform vec3 air;
-    uniform float time, detail, visibility;
+    uniform float time, detail, visibility, sceneLight;
     // Both LODs run the same program. At the ends of the blend only one
     // texture is sampled. The wide map stays resident during the transition.
     vec4 surface(vec2 uv) {
@@ -123,6 +123,8 @@ const SolarMaterials = (() => {
           color=mix(color,fine,detail);
         }
       #endif
+      float highlights=smoothstep(.4,1.12,dot(color,vec3(.21,.72,.07)));
+      color*=mix(.87-.11*highlights,1.,sceneLight);
       gl_FragColor = vec4(color,1.)*visibility;
     }`;
   const sun = header + `
@@ -139,7 +141,7 @@ const SolarMaterials = (() => {
       float along = max(0.,-dot(vOffset,l));
       float light = smoothstep(.91,1.04,length(vOffset+along*l));
       vec3 dust = pow(t.rgb, vec3(.69))*vec3(1.29,1.17,.96);
-      gl_FragColor = vec4(dust * (.13+.87*light),min(1.,t.a*1.15)*visibility);
+      gl_FragColor = vec4(dust * (.13+.87*light)*mix(.84,1.,sceneLight),min(1.,t.a*1.15)*visibility);
     }`;
   const clouds = header + `
     ${SolarDynamics.field}
@@ -153,7 +155,7 @@ const SolarMaterials = (() => {
       float flash=pow(.5+.5*sin(time*3.6+uv.x*43.98230+uv.y*49.),22.);
       cloud+=vec3(.09,.16,.27)*(1.-day)*(1.-detail);
       cloud+=vec3(.37,.59,1.)*smoothstep(mix(.28,.78,detail),.995,cell)*flash*(1.-day);
-      gl_FragColor = vec4(cloud, (.56+.41*day)*density*visibility);
+      gl_FragColor = vec4(cloud*mix(.91,1.,sceneLight), (.56+.41*day)*density*visibility);
     }`;
   const atmosphere = header + `
     void main() {
@@ -180,8 +182,27 @@ const SolarMaterials = (() => {
   const tint = {earth:0x459cff, venus:0xe4ab55, mars:0xbe7142, jupiter:0xab8252,
     saturn:0xdcb779, uranus:0x58c6c7, neptune:0x4c85f7};
   const time = {value:0};
+  // The Sun remains centred when scrolling the whole map. Use its apparent
+  // size even before a portrait starts, and share it across both meshes.
+  const solarView = {value:0};
   // Close-ups borrow these resident resources while blending in finer maps.
   const noiseMap = {value:SolarDynamics.noiseMap(),shared:true};
+  const translucent = {transparent:true, depthWrite:false};
+
+  function addAtmosphere(key,group) {
+    if (!tint[key]) return;
+    const {body,portrait,detail}=group.userData;
+    const air=body.material.uniforms.air;
+    const shell = new THREE.Mesh(body.geometry, new THREE.ShaderMaterial({
+      uniforms:{air,portrait,detail}, vertexShader:vertex, fragmentShader:atmosphere, ...translucent,
+      defines:key==='earth' ? {BLUE_PLANET:1} : {},
+      side:THREE.BackSide, blending:key==='earth' ? THREE.NormalBlending : THREE.AdditiveBlending
+    }));
+    shell.scale.setScalar(key==='earth' ? 1.18 : 1.014);
+    shell.renderOrder=2;
+    group.add(shell);
+    return shell;
+  }
 
   function model(key, meshes, overview) {
     const high = !!overview;
@@ -191,7 +212,7 @@ const SolarMaterials = (() => {
     const portrait = {value:0};
     const detail = {value:0};
     const visibility = {value:1};
-    const layers = {portrait,detail,visibility,time};
+    const layers = {portrait,detail,visibility,time,sceneLight:key==='sun' ? solarView : portrait};
     const air = {value:new THREE.Color(tint[key] || 0)};
     const gas = ['jupiter','saturn','neptune','uranus','venus'].includes(key);
     const rock = ['mercury','moon','mars'].includes(key);
@@ -226,7 +247,6 @@ const SolarMaterials = (() => {
     }
     shade(body, key==='sun' ? sun : globe);
     group.userData = {body, ...layers};
-    const translucent = {transparent:true, depthWrite:false};
     if (key==='saturn') {
       if (high) meshes.rings.material.map.anisotropy=4;
       shade(meshes['rings'+suffix], rings, {...translucent,side:THREE.DoubleSide});
@@ -246,16 +266,7 @@ const SolarMaterials = (() => {
       }));
       group.add(arcs,rim);
     }
-    if (high && tint[key]) {
-      const shell = new THREE.Mesh(body.geometry, new THREE.ShaderMaterial({
-        uniforms:{air,portrait,detail}, vertexShader:vertex, fragmentShader:atmosphere, ...translucent,
-        defines:key==='earth' ? {BLUE_PLANET:1} : {},
-        side:THREE.BackSide, blending:key==='earth' ? THREE.NormalBlending : THREE.AdditiveBlending
-      }));
-      shell.scale.setScalar(key==='earth' ? 1.18 : 1.014);
-      shell.renderOrder=2;
-      group.add(shell);
-    }
+    if (high) addAtmosphere(key,group);
     return group;
   }
 
@@ -269,8 +280,46 @@ const SolarMaterials = (() => {
       [.235,'#ff94194d'],[.33,'#ff72132a'],[.54,'#ed461417'],[1,'#ff580000']]) g.addColorStop(r,color);
     ctx.fillStyle=g;
     ctx.fillRect(0,0,512,512);
-    return new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),
-      ...SolarDynamics.emission}));
+    return new THREE.Sprite(new THREE.ShaderMaterial({
+      uniforms:{clock:time,nearGlow:{value:new THREE.CanvasTexture(c)},amount:solarView,opacity:{value:1}},
+      transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,premultipliedAlpha:true,
+      vertexShader:`
+        varying vec2 st;
+        void main() {
+          st=uv;
+          vec4 center=modelViewMatrix[3];
+          center.xy+=position.xy*length(modelViewMatrix[0].xyz);
+          gl_Position=projectionMatrix*center;
+        }`,
+      fragmentShader:`
+        varying vec2 st;
+        uniform sampler2D nearGlow;
+        uniform float amount,opacity,clock;
+        void main() {
+          vec4 light=vec4(0.);
+          // A narrow moving halo in the map, then the original close-up glow.
+          // Both contribute premultiplied light with no opaque outer disc.
+          if (amount<.76) {
+            vec2 coord=(st-.5)*10.;
+            float h=max(0.,length(coord)-1.);
+            vec2 dir=normalize(coord);
+            float warm=.95+.12*cos(4.*dir.x+dir.y*2.5+clock*.57)+.092*sin(dir.y*5.-dir.x*2.+clock*.67);
+            float wing=.8+.41*dir.x*dir.x;
+            vec3 glow=vec3(.295,.202,.1)*exp(-h*6.5)
+                     +vec3(.25,.131,.056)*exp(-h*2.35/warm)
+                     +vec3(.127,.064,.026)*exp(-h*1.17/wing);
+            glow*=(.884*warm)*(1.-smoothstep(2.2,3.94,h));
+            float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+            glow=max(vec3(0.),glow+(noise-.5)/255.);
+            light=vec4(glow,glow.r);
+          }
+          if (amount>.14) {
+            vec4 closeUp=texture2D(nearGlow,st);
+            light=mix(light,vec4(closeUp.rgb*closeUp.a,closeUp.a),smoothstep(.14,.76,amount));
+          }
+          gl_FragColor=light*opacity;
+        }`
+    }));
   }
-  return {model,corona,time};
+  return {model,addAtmosphere,corona,time,solarView};
 })();
