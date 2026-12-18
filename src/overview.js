@@ -54,16 +54,17 @@ function primeSurfaces() {
     for (const p of bodies) {
       const key=planetKey(p);
       if (!['sun','earth','jupiter','saturn'].includes(key)) continue;
-      const shell=SolarMaterials.addAtmosphere(key,p.low);
+      // Earth has BLUE_PLANET; the remaining tinted planets share one atmosphere program.
+      const shell=(key==='earth' || key==='jupiter') ? SolarMaterials.addAtmosphere(key,p.low) : null;
       p.mesh.visible=true;
       p.low.userData.detail.value=.5;
       try {
         renderer.render(scene,camera);
       } finally {
         p.low.userData.detail.value=0;
+        p.mesh.visible=false;
         if (shell) shell.visible=false;
       }
-      p.mesh.visible=false;
     }
   } finally {
     SolarMaterials.solarView.value=0;
@@ -274,7 +275,7 @@ const COMETS = Array.from({ length: 3 }, (_, i) => {
   tail.frustumCulled=false;
   system.add(tail);
 
-  return { head, tail, tailPos, tailCount, a, e, inclination, phase: Math.random() * Math.PI * 2, speed: 0.00015 + Math.random() * 0.0001, history: [] };
+  return { head, tail, tailPos, tailCount, a, e, inclination, phase: Math.random() * Math.PI * 2, speed: 0.00015 + Math.random() * 0.0001, started: false };
 });
 
 function updateComet(c, dt60) {
@@ -286,12 +287,15 @@ function updateComet(c, dt60) {
 
   c.head.position.set(x, y, z);
 
-  c.history.unshift(new THREE.Vector3(x, y, z));
-  if (c.history.length > c.tailCount) c.history.pop();
-
-  for (let i = 0; i < c.tailCount; i++) {
-    const p = c.history[i] || c.head.position;
-    c.tailPos[i*3] = p.x; c.tailPos[i*3+1] = p.y; c.tailPos[i*3+2] = p.z;
+  const pos = c.tailPos;
+  if (!c.started) {
+    for (let i = 0; i < c.tailCount; i++) {
+      pos[i*3] = x; pos[i*3+1] = y; pos[i*3+2] = z;
+    }
+    c.started = true;
+  } else {
+    pos.copyWithin(3, 0, (c.tailCount - 1) * 3);
+    pos[0] = x; pos[1] = y; pos[2] = z;
   }
   c.tail.geometry.attributes.position.needsUpdate = true;
   const tail=c.tail.material;
@@ -370,18 +374,44 @@ function displayPlayback() {
 }
 const raycaster = new THREE.Raycaster();
 const mouse = new THREE.Vector2();
+const hitCenter = new THREE.Vector3();
+const hitPoint = new THREE.Vector3();
+const hitSphere = new THREE.Sphere();
+const hitRay = new THREE.Ray();
+const hitInverse = new THREE.Matrix4();
 function getRayHit(x,y,includeRings=false) {
   mouse.set(x/innerWidth*2-1,1-y/innerHeight*2);
   raycaster.setFromCamera(mouse,camera);
   const candidates = zoomedPlanet ? [zoomedPlanet] : bodies;
-  const hits=raycaster.intersectObjects(candidates.map(p=>p.model.userData.body),false);
-  if (hits.length) return candidates.find(p=>p.model.userData.body===hits[0].object);
-  if (includeRings) {
-    const saturn=planetMeshes.find(p=>p.en==='Saturn');
-    const rings=saturn.model.getObjectByName('rings_low');
-    if (rings && raycaster.intersectObject(rings,false).length) return saturn;
+  let best = null, bestDistSq = Infinity;
+  for (const p of candidates) {
+    p.mesh.getWorldPosition(hitCenter);
+    hitSphere.set(hitCenter, p.r * p.mesh.scale.x);
+    if (raycaster.ray.intersectSphere(hitSphere, hitPoint)) {
+      const d2 = hitPoint.distanceToSquared(raycaster.ray.origin);
+      if (d2 < bestDistSq) { best = p; bestDistSq = d2; }
+    }
   }
-  return null;
+  if (includeRings) {
+    const saturn = candidates.find(p => p.en === 'Saturn');
+    if (saturn) {
+      hitInverse.copy(saturn.axis.matrixWorld).invert();
+      hitRay.copy(raycaster.ray).applyMatrix4(hitInverse);
+      if (Math.abs(hitRay.direction.y) > 1e-6) {
+        const t = -hitRay.origin.y / hitRay.direction.y;
+        if (t > 0) {
+          const rx = hitRay.origin.x + t * hitRay.direction.x;
+          const rz = hitRay.origin.z + t * hitRay.direction.z;
+          const rr = rx * rx + rz * rz;
+          if (rr >= 1.17 * 1.17 && rr <= 2.35 * 2.35) {
+            const d2 = hitPoint.set(rx, 0, rz).applyMatrix4(saturn.axis.matrixWorld).distanceToSquared(raycaster.ray.origin);
+            if (d2 < bestDistSq) { best = saturn; bestDistSq = d2; }
+          }
+        }
+      }
+    }
+  }
+  return best;
 }
 
 const pointers=new Map();
@@ -477,7 +507,7 @@ canvas.addEventListener('pointerdown',e=>{
 canvas.addEventListener('pointermove',e=>{
   const pointer=pointers.get(e.pointerId);
   if (!pointer) {
-    hover=getRayHit(e.clientX,e.clientY);
+    hover=getRayHit(e.clientX,e.clientY,true);
     canvas.style.cursor=hover?'pointer':'grab';
     return;
   }
@@ -500,7 +530,7 @@ function pointerEnd(e) {
   canvas.style.cursor='grab';
   if (moved || dragging || e.type==='pointercancel') { lastTap=null; return; }
   if (Instruments.dismiss() || Instruments.restore()) { lastTap=null; return; }
-  const p=getRayHit(e.clientX,e.clientY);
+  const p=getRayHit(e.clientX,e.clientY,true);
   const now=performance.now();
   if (lastTap && now-lastTap.t<360 && Math.hypot(lastTap.x-e.clientX,lastTap.y-e.clientY)<16) {
     if (p || lastTap.p) zoomToPlanet(p || lastTap.p);

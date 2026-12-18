@@ -140,9 +140,12 @@ async function run(browser) {
   await page.mouse.up();
   await page.mouse.wheel(0,80);
   await page.waitForFunction(()=>rotY!==0 && targetDist>startDistance());
+  await page.evaluate(()=>{ rotY=4*Math.PI+.3; });
   await page.locator('#settings').click();
   await page.locator('#recenter').click();
+  await page.waitForFunction(()=>fly && Math.abs(fly.toY-fly.y)<=Math.PI+1e-6);
   await page.waitForFunction(()=>!fly);
+  assert.ok(await page.evaluate(()=>Math.abs(rotY)<1e-6));
   for (const key of ['sun','mercury','venus','mars','jupiter','saturn','uranus','neptune']) {
     await page.locator('#catalog').click();
     await page.locator('#bodies [data-key='+key+']').click();
@@ -176,6 +179,26 @@ async function run(browser) {
     return {x:(1+p.x)*innerWidth/2,y:(1-p.y)*innerHeight/2};
   });
   await page.mouse.dblclick(saturn.x,saturn.y,{delay:75});
+  await settled(page,'saturn');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(()=>!zoomedPlanet && !fly);
+  const ring=await page.evaluate(()=>{
+    const saturn=planetMeshes.find(p=>p.en==='Saturn');
+    const c=saturn.mesh.position.clone().project(camera);
+    const x=(1+c.x)*innerWidth/2, y=(1-c.y)*innerHeight/2;
+    for (let dx=95;dx>45;dx-=3) for (let dy=-45;dy<=45;dy+=3) {
+      if (!getRayHit(x+dx,y+dy) && getRayHit(x+dx,y+dy,true)===saturn) return [x+dx,y+dy];
+    }
+    return null;
+  });
+  assert.ok(ring,'Missing visible Saturn ring pixel');
+  await page.mouse.move(...ring);
+  assert.equal(await page.evaluate(()=>canvas.style.cursor),'pointer');
+  await page.mouse.click(...ring);
+  await checkPanels(page,'saturn',false);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(()=>panel.inert);
+  await page.mouse.dblclick(...ring,{delay:75});
   await settled(page,'saturn');
   await page.close();
   assert.deepEqual(errors,[]);

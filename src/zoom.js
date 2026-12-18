@@ -82,7 +82,8 @@ function closeDistance(p) {
 }
 
 function beginFly(distance, x, y, duration) {
-  fly = { t:0, duration:matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : duration, start:focus.clone(), distance:camDist, x:rotX, y:rotY,
+  const startY = rotY - Math.round((rotY - y) / TAU) * TAU;
+  fly = { t:0, duration:matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : duration, start:focus.clone(), distance:camDist, x:rotX, y:startY,
     toX:x, toY:y, portrait, target:distance };
   targetDist = distance;
   velX = velY = 0;
