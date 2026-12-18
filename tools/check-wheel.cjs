@@ -107,6 +107,13 @@ async function check(browser) {
       await page.waitForFunction(()=>panelBody.scrollTop>0);
       assert.ok(await page.evaluate(()=>!fly && !!zoomedPlanet));
       await page.evaluate(()=>{panelBody.style.maxHeight='';});
+      await page.mouse.move(720,450);
+      await wheel(-120,4);
+      await page.waitForFunction(()=>zoomedPlanet?.en==='Saturn' && targetDist<closeDistance(zoomedPlanet)-1 && Math.abs(camDist-targetDist)<.2);
+      await wheel(120,8);
+      await page.waitForFunction(()=>zoomedPlanet?.en==='Saturn' && !fly && Math.abs(targetDist-closeDistance(zoomedPlanet))<1e-6);
+      await page.waitForTimeout(260);
+      await page.mouse.move(...coords);
     }
     await wheel(100);
     await mapReady();

@@ -77,8 +77,21 @@ function framing() {
   return {x:Math.min(w*.5,right-size*.5), y:h*.5, size};
 }
 function closeDistance(p) {
-  const radius=p.r*(p.en==='Saturn' ? 2.22 : 1);
-  return Math.hypot(p.r,radius*innerHeight/Math.tan(camera.fov*Math.PI/360)/framing().size);
+  const tanHalf = Math.tan(camera.fov * Math.PI / 360);
+  const {x, y, size} = framing();
+  const dGlobe = Math.hypot(p.r, p.r * innerHeight / tanHalf / size);
+  if (p.en !== 'Saturn') return dGlobe;
+  const left = 16 + 260 + 16, right = innerWidth - 16 - 320 - 16;
+  const halfW = Math.max(48, Math.min(x - left, right - x));
+  const halfH = Math.max(48, Math.min(y - 44, innerHeight - y - 44, innerHeight * .42));
+  const dW = 2.08 * innerHeight * .5 / tanHalf / halfW + .95;
+  const dH = 1.34 * innerHeight * .5 / tanHalf / halfH + .95;
+  return Math.max(dGlobe, p.r * Math.max(dW, dH));
+}
+function minCloseDistance(p) {
+  const tanHalf = Math.tan(camera.fov * Math.PI / 360);
+  if (p.en === 'Saturn') return Math.hypot(p.r, p.r * innerHeight / tanHalf / framing().size);
+  return Math.max(p.r * 1.65, closeDistance(p) * .65);
 }
 
 function beginFly(distance, x, y, duration) {
@@ -93,7 +106,22 @@ function overviewPose() {
   return {x:rotX, y:rotY, dist:targetDist, archive:!panel.inert};
 }
 
-function zoomToPlanet(p, instant=false, origin=null) {
+let syncingHash = false;
+function syncHash(key) {
+  const want = key ? '#' + key : '';
+  const current = location.hash === '#overview' ? '' : location.hash;
+  if (current === want) return;
+  const next = want || (location.pathname + location.search);
+  try {
+    history.pushState(null, '', next);
+  } catch {
+    syncingHash = true;
+    location.hash = key || 'overview';
+    setTimeout(() => { syncingHash = false; }, 0);
+  }
+}
+
+function zoomToPlanet(p, instant=false, origin=null, fromHistory=false) {
   Instruments.dismiss();
   if (zoomedPlanet === p) {
     openPanelForZoom(p);
@@ -115,10 +143,11 @@ function zoomToPlanet(p, instant=false, origin=null) {
     camDist=closeDistance(p)*1.45;
     portrait=1;
   }
-  beginFly(closeDistance(p), p.en==='Saturn' ? .34 : .13, 0, instant ? 0 : previous ? .52 : 1.05);
+  beginFly(closeDistance(p), p.en==='Saturn' ? .38 : .13, 0, instant ? 0 : previous ? .52 : 1.05);
   const immediate=fly.duration===0;
   openPanelForZoom(p);
   selectNav(p);
+  if (!fromHistory) syncHash(key);
   setNotice('');
   loadDetail(key).then(model => {
     if (zoomedPlanet !== p) return;
@@ -151,7 +180,7 @@ function zoomFromWheel(p, origin, pointer) {
 
 function switchZoomTarget(p) { zoomToPlanet(p); }
 
-function zoomOut() {
+function zoomOut(fromHistory=false) {
   if (!zoomedPlanet) return;
   departing = zoomedPlanet;
   zoomedPlanet = null;
@@ -160,9 +189,25 @@ function zoomOut() {
   closeFeaturePanel();
   featurePanel.inert=true;
   selectNav(null);
+  if (!fromHistory) syncHash('');
   setNotice('');
   beginFly(home.dist, home.x, home.y, .92);
 }
+
+function applyHash() {
+  if (!ready || syncingHash) return;
+  const key = location.hash.slice(1);
+  const target = bodies.find(p => planetKey(p) === key);
+  if (target) {
+    if (zoomedPlanet !== target) zoomToPlanet(target, false, null, true);
+  } else if (zoomedPlanet) {
+    const keepArchive = !!home?.archive;
+    zoomOut(true);
+    if (!keepArchive) closePanel();
+  }
+}
+window.addEventListener('popstate', applyHash);
+window.addEventListener('hashchange', applyHash);
 
 function updateCamera(dt) {
   if (zoomedPlanet) zoomedPlanet.mesh.getWorldPosition(destination);

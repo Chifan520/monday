@@ -233,6 +233,35 @@ function buildBelt(parts) {
   system.add(particles(xyz,rgb,.20,.24,true));
 }
 
+function satelliteMaterial(color) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      baseColor: { value: new THREE.Color(color) },
+      portrait: { value: 0 },
+      visibility: { value: 1 }
+    },
+    vertexShader: `
+      uniform float portrait;
+      varying vec3 vN, vLight;
+      void main() {
+        vN = normalMatrix * normal;
+        vec3 sun = -(mat3(viewMatrix) * modelMatrix[3].xyz);
+        vLight = mix(sun / max(.001, length(sun)), normalize(vec3(-.84, .44, .29)), portrait);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+      }`,
+    fragmentShader: `
+      uniform vec3 baseColor;
+      uniform float visibility;
+      varying vec3 vN, vLight;
+      void main() {
+        float mu = dot(normalize(vN), normalize(vLight));
+        float day = smoothstep(-.085, .15, mu);
+        vec3 lit = baseColor * (.09 + day * (.14 + .82 * sqrt(max(0., mu)))) + vec3(.01, .015, .025) * (1. - day);
+        gl_FragColor = vec4(lit, 1.) * visibility;
+      }`
+  });
+}
+
 function buildSatellites(parts) {
   const moon=addBody(MOON_DATA,parts);
   moon.parentPlanet=planetMeshes.find(p => p.en==='Earth');
@@ -247,16 +276,41 @@ function buildSatellites(parts) {
   for (const parent of planetMeshes) {
     (groups[parent.en] || []).forEach(([dist,r,speed,color],index) => {
       const geo = parent.en==='Mars' ? parts['rock'+index].geometry : parts.moon_low.geometry;
-      const mesh = new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color}));
+      const mat = satelliteMaterial(color);
+      const mesh = new THREE.Mesh(geo, mat);
       mesh.scale.setScalar(r);
-      system.add(mesh);
-      satellites.push({mesh,parent,dist,speed,angle:index*2.36+.4});
+      scene.add(mesh);
+      const tilt = parent.en==='Neptune' ? .38 : THREE.MathUtils.degToRad(parent.tilt);
+      const angle = parent.en==='Saturn' && index===0 ? 5.15 : index*2.36+.4;
+      satellites.push({mesh,parent,dist,speed,angle,tilt,mat});
     });
   }
 }
 
 // ── Comets ────────────────────────────────────────────────────────────────────
-const COMETS = Array.from({ length: 3 }, (_, i) => {
+function cometTailGeometry() {
+  const segs = 24, pos = [], idx = [];
+  for (const plane of [0, 1]) {
+    const start = pos.length / 3;
+    for (let i = 0; i <= segs; i++) {
+      const u = i / segs;
+      pos.push(u, -1, plane, u, 1, plane);
+      if (i < segs) {
+        const a = start + i * 2, b = a + 2;
+        idx.push(a, a + 1, b, b, a + 1, b + 1);
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  return geo;
+}
+const sharedCometTailGeo = cometTailGeometry();
+const cometAnti = new THREE.Vector3();
+const cometVel = new THREE.Vector3();
+
+const COMETS = Array.from({ length: 3 }, () => {
   const inclination = (Math.random() - 0.5) * Math.PI * 0.6;
   const perihelion = 15 + Math.random() * 20;
   const aphelion = 160 + Math.random() * 80;
@@ -266,41 +320,72 @@ const COMETS = Array.from({ length: 3 }, (_, i) => {
   const head = new THREE.Mesh(new THREE.IcosahedronGeometry(0.18, 1), new THREE.MeshBasicMaterial({ color: 0xccddff }));
   system.add(head);
 
-  const tailCount = 60;
-  const tailPos = new Float32Array(tailCount * 3);
-  const tailGeo = new THREE.BufferGeometry();
-  tailGeo.setAttribute('position', new THREE.BufferAttribute(tailPos, 3));
-  const tailMat = new THREE.LineBasicMaterial({ color: 0x88bbff, transparent: true, opacity: 0.5, linewidth: 1 });
-  const tail = new THREE.Line(tailGeo, tailMat);
-  tail.frustumCulled=false;
+  const tailMat = new THREE.ShaderMaterial({
+    uniforms: {
+      headPos: { value: new THREE.Vector3() },
+      antiSun: { value: new THREE.Vector3(1, 0, 0) },
+      lag: { value: new THREE.Vector3(0, 0, 1) },
+      tailLen: { value: 0 },
+      activity: { value: 0 },
+      systemOpacity
+    },
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    vertexShader: `
+      uniform vec3 headPos, antiSun, lag;
+      uniform float tailLen;
+      varying vec2 vUv;
+      void main() {
+        float u = position.x, v = position.y, plane = position.z;
+        vec3 up = abs(antiSun.y) < .9 ? vec3(0., 1., 0.) : vec3(1., 0., 0.);
+        vec3 t1 = normalize(cross(antiSun, up));
+        vec3 t2 = cross(antiSun, t1);
+        vec3 side = mix(t1, t2, plane);
+        vec3 p = headPos + antiSun * (u * tailLen) + lag * (u * u * tailLen * .22) + side * (v * (.12 + u * .95));
+        vUv = vec2(u, v);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
+      }`,
+    fragmentShader: `
+      uniform float activity, systemOpacity;
+      varying vec2 vUv;
+      void main() {
+        float along = smoothstep(0., .06, vUv.x) * pow(1. - vUv.x, 1.8);
+        vec3 ion = vec3(.45, .78, 1.0) * exp(-abs(vUv.y) * 5.2);
+        vec3 dust = vec3(.96, .88, .72) * exp(-abs(vUv.y) * 2.2) * .65;
+        vec3 col = (ion + dust) * along * activity * systemOpacity;
+        gl_FragColor = vec4(col, 1.);
+      }`
+  });
+  const tail = new THREE.Mesh(sharedCometTailGeo, tailMat);
+  tail.frustumCulled = false;
   system.add(tail);
 
-  return { head, tail, tailPos, tailCount, a, e, inclination, phase: Math.random() * Math.PI * 2, speed: 0.00015 + Math.random() * 0.0001, started: false };
+  return { head, tail, a, e, inclination, phase: Math.random() * Math.PI * 2, speed: 0.00015 + Math.random() * 0.0001 };
 });
+
+function cometPosition(c, phase, out) {
+  const r = c.a * (1 - c.e * c.e) / (1 + c.e * Math.cos(phase));
+  const x = r * Math.cos(phase);
+  const z = r * Math.sin(phase);
+  const y = Math.sin(c.inclination) * z * 0.4;
+  out.set(x, y, z);
+  return r;
+}
 
 function updateComet(c, dt60) {
   c.phase += c.speed * (1 / Math.max(0.3, (1 - c.e * Math.cos(c.phase)) ** 2)) * 0.5 * dt60;
-  const r = c.a * (1 - c.e * c.e) / (1 + c.e * Math.cos(c.phase));
-  const x = r * Math.cos(c.phase);
-  const z = r * Math.sin(c.phase);
-  const y = Math.sin(c.inclination) * z * 0.4;
-
-  c.head.position.set(x, y, z);
-
-  const pos = c.tailPos;
-  if (!c.started) {
-    for (let i = 0; i < c.tailCount; i++) {
-      pos[i*3] = x; pos[i*3+1] = y; pos[i*3+2] = z;
-    }
-    c.started = true;
-  } else {
-    pos.copyWithin(3, 0, (c.tailCount - 1) * 3);
-    pos[0] = x; pos[1] = y; pos[2] = z;
-  }
-  c.tail.geometry.attributes.position.needsUpdate = true;
-  const tail=c.tail.material;
-  tail.userData.opacity = Math.min(0.6, r / 40) * 0.8;
-  tail.opacity=tail.userData.opacity*systemOpacity.value;
+  const r = cometPosition(c, c.phase, c.head.position);
+  cometPosition(c, c.phase + 0.01, cometVel);
+  cometVel.sub(c.head.position).negate();
+  cometAnti.copy(c.head.position).normalize();
+  cometVel.addScaledVector(cometAnti, -cometVel.dot(cometAnti));
+  if (cometVel.lengthSq() > 1e-8) cometVel.normalize();
+  else cometVel.set(0, 0, 1);
+  const u = c.tail.material.uniforms;
+  u.headPos.value.copy(c.head.position);
+  u.antiSun.value.copy(cometAnti);
+  u.lag.value.copy(cometVel);
+  u.tailLen.value = THREE.MathUtils.clamp(220 / Math.max(14, r), 2.5, 16);
+  u.activity.value = THREE.MathUtils.smoothstep(r, 155, 18) * .72;
 }
 
 // Fade the rest of the system before culling it. Avoid a single frame in
@@ -428,7 +513,7 @@ function scrollDistance(d) {
   if (!zoomedPlanet && !fly) targetDist=THREE.MathUtils.clamp(targetDist+d,20,520);
 }
 function bindWheelZoom() {
-  let gesture=null, ignoreOutwardUntil=0;
+  let gesture=null, ignoreOutwardUntil=0, ignoreInwardUntil=0;
   function cancel() { gesture=null; }
   function onWheel(e) {
     e.preventDefault();
@@ -443,7 +528,33 @@ function bindWheelZoom() {
       else scrollDistance(pixels*.14);
       return;
     }
-    if (inward && zoomedPlanet) return cancel();
+    if (inward && zoomedPlanet) {
+      cancel();
+      if (!fly && now>=ignoreInwardUntil) {
+        targetDist=THREE.MathUtils.clamp(targetDist+pixels*targetDist*.0014,
+          minCloseDistance(zoomedPlanet),closeDistance(zoomedPlanet));
+      } else if (now<ignoreInwardUntil) {
+        ignoreInwardUntil=now+185;
+      }
+      return;
+    }
+    if (!inward && zoomedPlanet && !fly) {
+      const baseDist=closeDistance(zoomedPlanet);
+      if (targetDist<baseDist-.05) {
+        cancel();
+        targetDist=Math.min(baseDist,targetDist+pixels*targetDist*.0014);
+        if (targetDist>=baseDist-.05) {
+          targetDist=baseDist;
+          ignoreOutwardUntil=now+220;
+        }
+        return;
+      }
+      if (now<ignoreOutwardUntil) {
+        ignoreOutwardUntil=now+185;
+        cancel();
+        return;
+      }
+    }
 
     // Keep the initial pick and map pose even as the target moves under the cursor.
     const {clientX:x,clientY:y}=e;
@@ -477,6 +588,7 @@ function bindWheelZoom() {
       }
     } else if (!departing && total<86) return;
     ignoreOutwardUntil=0;
+    ignoreInwardUntil=now+260;
     cancel();
     zoomFromWheel(hit || SUN_DATA,origin,{x,y});
   }
@@ -583,7 +695,12 @@ function animate(now) {
   }
   for (const m of satellites) {
     m.angle+=step*m.speed;
-    m.mesh.position.set(m.dist*Math.cos(m.angle),.23*Math.sin(m.angle),m.dist*Math.sin(m.angle)).add(m.parent.mesh.position);
+    if (m.tilt!==undefined) {
+      const dx=m.dist*Math.cos(m.angle), dz=m.dist*Math.sin(m.angle);
+      m.mesh.position.set(dx*Math.cos(m.tilt),dx*Math.sin(m.tilt),dz).add(m.parent.mesh.position);
+    } else {
+      m.mesh.position.set(m.dist*Math.cos(m.angle),.23*Math.sin(m.angle),m.dist*Math.sin(m.angle)).add(m.parent.mesh.position);
+    }
   }
   updateCamera(dt);
   updateResolution();
@@ -594,7 +711,15 @@ function animate(now) {
     p.mesh.visible=system.visible || selected;
     if (!p.mesh.visible) continue;
     p.model.userData.visibility.value=selected ? 1 : systemOpacity.value;
-    p.axis.rotation.y+=step*(.08-.043*p.model.userData.portrait.value);
+    p.axis.rotation.y+=step*(.08-.043*p.model.userData.portrait.value)*(p.spin || 1);
+  }
+  for (const m of satellites) {
+    if (!m.mat) continue;
+    const owned=m.parent===zoomedPlanet || m.parent===departing;
+    m.mesh.visible=system.visible || owned;
+    if (!m.mesh.visible) continue;
+    m.mat.uniforms.visibility.value=owned ? 1 : systemOpacity.value;
+    m.mat.uniforms.portrait.value=owned ? m.parent.model.userData.portrait.value : 0;
   }
   SolarMaterials.time.value=elapsed;
   updateSun();

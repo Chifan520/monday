@@ -69,7 +69,8 @@ async function settled(page, key) {
   assert.ok(await page.locator('#bodies').isHidden());
   assert.equal(await page.locator('#bodies [aria-pressed=true]').getAttribute('data-key'),key);
   assert.ok(await page.evaluate(() => detailModels.size <= 3 &&
-    bodies.every(p => p===zoomedPlanet || p.model === p.low)));
+    bodies.every(p => p===zoomedPlanet || p.model === p.low) &&
+    satellites.filter(m => m.mat && m.parent === zoomedPlanet).every(m => m.mesh.visible)));
 }
 async function run(browser) {
   const page = await open(browser, {viewport:{width:1440,height:900}});
@@ -80,6 +81,20 @@ async function run(browser) {
   await page.locator('#settings').click();
   await page.locator('#play').click();
   assert.ok(await page.evaluate(()=>paused));
+  await page.keyboard.press(' ');
+  assert.ok(await page.evaluate(()=>!paused));
+  await page.keyboard.press(' ');
+  assert.ok(await page.evaluate(()=>paused));
+  assert.ok(await page.evaluate(()=>{
+    const byEn=name=>planetMeshes.find(p=>p.en===name);
+    const frontDx=p=>{
+      const before=new THREE.Vector3(0,0,1).applyEuler(p.axis.rotation).x;
+      const e=p.axis.rotation.clone();
+      e.y+=0.05*(p.spin || 1);
+      return new THREE.Vector3(0,0,1).applyEuler(e).x-before;
+    };
+    return byEn('Jupiter').spin>byEn('Earth').spin && frontDx(byEn('Venus'))<0 && frontDx(byEn('Earth'))>0;
+  }));
   for (const id of ['orbits','names']) {
     const control=page.locator('#'+id);
     await control.click();
@@ -96,6 +111,20 @@ async function run(browser) {
   assert.ok(await page.evaluate(()=>!orbitLines.visible));
   await page.keyboard.press('Escape');
   assert.ok(await page.evaluate(()=>orbitLines.visible));
+  await page.keyboard.press(' ');
+  assert.ok(await page.evaluate(()=>!paused));
+  await page.keyboard.press(' ');
+  assert.ok(await page.evaluate(()=>paused));
+  assert.ok(await page.evaluate(()=>{
+    const byEn=name=>planetMeshes.find(p=>p.en===name);
+    const frontDx=p=>{
+      const before=new THREE.Vector3(0,0,1).applyEuler(p.axis.rotation).x;
+      const e=p.axis.rotation.clone();
+      e.y+=0.05*(p.spin || 1);
+      return new THREE.Vector3(0,0,1).applyEuler(e).x-before;
+    };
+    return byEn('Jupiter').spin>byEn('Earth').spin && frontDx(byEn('Venus'))<0 && frontDx(byEn('Earth'))>0;
+  }));
   await shot(page,'overview');
   const earth = await page.evaluate(() => {
     const p=planetMeshes.find(p=>p.en==='Earth').mesh.position.clone().project(camera);
@@ -200,6 +229,12 @@ async function run(browser) {
   await page.waitForFunction(()=>panel.inert);
   await page.mouse.dblclick(...ring,{delay:75});
   await settled(page,'saturn');
+  assert.equal(await page.evaluate(()=>location.hash),'#saturn');
+  await page.goBack();
+  await page.waitForFunction(()=>!zoomedPlanet && !fly && !location.hash);
+  await page.goForward();
+  await settled(page,'saturn');
+  assert.equal(await page.evaluate(()=>location.hash),'#saturn');
   await page.close();
   assert.deepEqual(errors,[]);
   console.log('PASS: offline, overview landing, single-click details, dual close-up panels, full text and stats, clear view, 10 close-ups, cache, Earth/Moon, picking, drag, wheel, reset, keyboard, layers, desktop windows, no JS or WebGL errors.');

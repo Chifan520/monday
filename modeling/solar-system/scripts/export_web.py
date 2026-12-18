@@ -2,9 +2,20 @@
 import sys
 from pathlib import Path
 import base64
-import shutil
+import tempfile
 import bpy
 from mathutils import Matrix
+
+
+def clouds_to_color(mat):
+    """Route grayscale cloud map to opaque Base Color so glTF embeds JPEG instead of RGBA PNG."""
+    tree = mat.node_tree
+    bsdf = tree.nodes['Principled BSDF']
+    tex = next(n for n in tree.nodes if n.type == 'TEX_IMAGE')
+    for link in list(bsdf.inputs['Alpha'].links):
+        tree.links.remove(link)
+    tree.links.new(tex.outputs['Color'], bsdf.inputs['Base Color'])
+    mat.surface_render_method = 'DITHERED'
 
 
 def overview_layers(group):
@@ -12,8 +23,16 @@ def overview_layers(group):
     def downsample(image):
         small = image.copy()
         small.scale(256, 128)
-        small.pack()
-        return small
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / 'small.jpg'
+            small.filepath_raw = str(dest)
+            small.file_format = 'JPEG'
+            small.save(quality=88)
+            jpg = bpy.data.images.load(str(dest))
+            jpg.name = image.name + '_low'
+            jpg.pack()
+        bpy.data.images.remove(small)
+        return jpg
 
     # Reuse the low globe's UVs. Keep the cloud mask independent of the ground
     # and carry the matching night map in the standard glTF emissive slot.
@@ -25,7 +44,9 @@ def overview_layers(group):
         for node in clouds.active_material.node_tree.nodes:
             if node.type == 'TEX_IMAGE':
                 node.image = downsample(node.image)
+        clouds_to_color(clouds.active_material)
         group.objects.link(clouds)
+    clouds_to_color(bpy.data.objects['clouds'].active_material)
 
     tree = earth.active_material.node_tree
     emission = tree.nodes['Principled BSDF'].inputs['Emission Color']
@@ -53,7 +74,6 @@ OUT.mkdir(exist_ok=True)
 web = Path(sys.argv[sys.argv.index('--')+1]).resolve() if '--' in sys.argv else None
 if web:
     web.mkdir(exist_ok=True,parents=True)
-    shutil.copyfile(ROOT/'textures/2k_stars_milky_way.jpg',web/'sky.jpg')
 
 scene = bpy.context.scene
 for c in scene.collection.children:

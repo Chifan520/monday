@@ -54,6 +54,7 @@ const SolarMaterials = (() => {
     #ifdef SATURN
       varying vec3 localSun,localPoint;
       uniform sampler2D ringMap;
+      uniform float portrait;
     #endif
     #ifdef EARTH
       uniform sampler2D cities, cloudMap, wideCities, wideClouds, terrain, roughness;
@@ -91,18 +92,27 @@ const SolarMaterials = (() => {
       vec3 color = tex * sun * vec3(1.,.989,.976);
       #ifdef SATURN
         // Trace towards the sun through the same four bands as the visible rings.
-        float t=-localPoint.y/max(.001,abs(localSun.y))*sign(localSun.y);
-        float r=length(localPoint.xz+t*localSun.xz);
-        float u=(r-1.17)/1.20;
-        float shadow=texture2D(ringMap,vec2(clamp(u,.0,1.),.5)).a;
-        if (t>0. && u>0. && u<.983 && (u<.683 || u>.704)) color*=1.-.52*shadow*day;
+        // In portrait mode, prevent shallow view-space angles from stretching
+        // ring shadows across the visible pole or snapping at ring edge-on.
+        vec3 ls = normalize(localSun);
+        float sy = abs(ls.y);
+        float minSy = mix(.04, .78, portrait);
+        vec3 trace = sy < minSy ? normalize(vec3(ls.xz * (1. - .6 * portrait), sign(ls.y) * minSy)) : ls;
+        float t = -localPoint.y / (abs(trace.y) + 1e-4) * sign(trace.y);
+        float r = length(localPoint.xz + t * trace.xz);
+        float u = (r - 1.17) / 1.20;
+        float shadow = texture2D(ringMap, vec2(clamp(u, .0, 1.), .5)).a;
+        float inRing = smoothstep(0., .018, u) * (1. - smoothstep(.965, .983, u));
+        float cassini = 1. - smoothstep(.675, .685, u) * (1. - smoothstep(.702, .712, u));
+        float graze = smoothstep(.04, mix(.14, .55, portrait), sy);
+        if (t > 0.) color *= 1. - .52 * shadow * inRing * cassini * graze * day;
       #endif
       color += air * (rim*.43 + .026) * (.13 + day);
       color += vec3(.01,.015,.025)*(1.-day);
       #ifdef EARTH
         vec2 uv=wind(vUv);
         if (detail<1.) {
-          float shade=texture2D(wideClouds,uv+vec2(-.013,.009)).a;
+          float shade=texture2D(wideClouds,uv+vec2(-.013,.009)).r;
           color*=1.-.42*shade*day;
           vec3 lights=max(vec3(.0),texture2D(wideCities,vUv).rgb-.036);
           color+=lights*vec3(3.2,2.48,1.45)*(1.-day);
@@ -114,7 +124,7 @@ const SolarMaterials = (() => {
           float land=dot(tex,vec3(.26,.60,.14));
           vec3 ground=mix(tex,vec3(land),.29)*vec3(.85,.93,1.02);
           vec3 fine=ground*(.038+day*(.055+.94*pow(max(0.,mu),.72)));
-          float shade=texture2D(cloudMap,uv+vec2(-.002,.002)).a;
+          float shade=texture2D(cloudMap,uv+vec2(-.002,.002)).r;
           fine*=1.-.39*shade*day;
           fine+=vec3(.63,.73,.85)*spec*water*day;
           fine+=(1.-day)*texture2D(cities,vUv).rgb*vec3(1.94,1.56,1.12);
@@ -147,7 +157,7 @@ const SolarMaterials = (() => {
     ${SolarDynamics.field}
     void main() {
       vec2 uv=wind(vUv);
-      float density = surface(uv).a;
+      float density = surface(uv).r;
       float day = smoothstep(-.12,.5,dot(normalize(vN),normalize(vLight)));
       vec3 cloud = vec3(.94,.97,1.)*(.035+.96*day);
       // Diffuse light inside isolated storm cells, masked by the cloud texture.

@@ -129,6 +129,20 @@ const SolarDynamics = (() => {
         #endif
         #ifdef SATURN
           tex=mix(tex+.056*wisps*pole,(tex-.54)*1.24+.54+.017*bands*pole,detail);
+          float colat=uv.y*3.14159265;
+          if (colat<.42) {
+            float lon=uv.x*6.2831853+time*.16;
+            float hexR=colat*(1.+.088*cos(6.*lon));
+            float cap=1.-smoothstep(.215,.265,hexR);
+            float outerJet=exp(-pow((hexR-.235)/.028,2.));
+            float innerJet=exp(-pow((hexR-.165)/.022,2.));
+            float eye=1.-smoothstep(.02,.062,colat);
+            vec3 polar=mix(tex,vec3(.43,.51,.55)*(.72+.35*tex.g),cap*(.52+.22*detail));
+            polar=mix(polar,vec3(.68,.60,.45),outerJet*(.22+.36*detail));
+            polar*=1.-.16*innerJet*detail;
+            polar=mix(polar,vec3(.30,.26,.22),eye*(.35+.35*detail));
+            tex=mix(tex,polar,1.-smoothstep(.30,.42,colat));
+          }
         #endif
         return tex;
       #endif

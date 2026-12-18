@@ -115,6 +115,11 @@ const Instruments = (() => {
         if (zoomedPlanet) zoomOut();
         closePanel();
       } else if (e.key.toLowerCase()==='h' && !e.repeat) clearView(!clear);
+      else if (e.key===' ' && !e.repeat) {
+        if (e.target && e.target.closest('button, a, input, textarea, select, [role="button"]')) return;
+        e.preventDefault();
+        el('play').click();
+      }
       else if (e.key==='ArrowLeft') navigate(-1);
       else if (e.key==='ArrowRight') navigate(1);
       else if (/^[0-9]$/.test(e.key)) zoomToPlanet(bodies[+e.key]);
