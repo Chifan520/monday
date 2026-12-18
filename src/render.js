@@ -27,6 +27,8 @@ function cameraMoving(epsilon=1e-6) {
 // Change only the 3D sample density during motion. Long and short frame
 // streaks use different thresholds to avoid alternating quality every frame.
 let travelScale=1, movingDpr=1, slowFrames=0, fastFrames=0;
+// Framebuffer pixels per CSS pixel, including the temporary canvas stretch.
+const renderDensity={value:1};
 function updateResolution(dt) {
   const dpr=renderer.getPixelRatio();
   const moving=!!fly || cameraMoving(.0001);
@@ -47,6 +49,7 @@ function updateResolution(dt) {
   const scale=moving ? Math.max(1,dpr/movingDpr) : 1;
   if (scale===travelScale) return;
   travelScale=scale;
+  renderDensity.value=dpr/scale;
   renderer.setViewport(0,0,innerWidth/scale,innerHeight/scale);
   canvas.style.transformOrigin='left bottom';
   canvas.style.transform=scale===1 ? '' : 'scale('+scale+')';

@@ -200,6 +200,44 @@ function shadowPixels(reverse) {
   return {phase,darker,brighter,radius,gl:gl.getError()};
 }
 
+// A few large square sprites can escape the full-screen difference budget.
+// Look straight at a real belt particle and sample its footprint in isolation.
+function beltPixels() {
+  const isolated=new THREE.Scene(), view=camera.clone();
+  const dust=system.children.find(node=>node.isPoints).clone();
+  isolated.add(dust);
+  const geo=dust.geometry, point=new THREE.Vector3().fromBufferAttribute(geo.attributes.position,0);
+  const gl=renderer.getContext(), pixels=new Uint8Array(16*16*4);
+  renderer.render(isolated,camera);
+  const {calls,points}=renderer.info.render;
+  function sample(depth) {
+    view.position.copy(point);
+    view.position.z+=depth;
+    view.lookAt(point);
+    renderer.render(isolated,view);
+    gl.readPixels(gl.drawingBufferWidth/2-8,gl.drawingBufferHeight/2-8,16,16,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+    let radius=0,peak=0,light=0;
+    for(let i=0;i<256;i++) {
+      const red=pixels[i*4];
+      if (!red) continue;
+      radius=Math.max(radius,Math.abs(i%16-7.5),Math.abs(Math.floor(i/16)-7.5));
+      peak=Math.max(peak,red);
+      light+=red;
+    }
+    return {radius,peak,light};
+  }
+  try {
+    geo.setDrawRange(0,1);
+    const far=sample(64), near=sample(8), close=sample(4.5), inside=sample(1);
+    fadeSystem(.5);
+    return {calls,points,far,near,close,inside,transition:sample(8)};
+  } finally {
+    geo.setDrawRange(0,Infinity);
+    fadeSystem(1);
+    renderer.render(scene,camera);
+  }
+}
+
 // Render each of the two ribbons alone. This also catches equal-looking
 // tails when the vertex attribute for the second ribbon is lost.
 function cometPixels() {
@@ -292,6 +330,16 @@ async function run(browser) {
   await page.setViewportSize({width:1280,height:720});
   await page.waitForFunction(()=>viewport.x===1280);
   await settled(page);
+  const dust=await page.evaluate(beltPixels);
+  console.log('Belt dust',dust);
+  assert.equal(dust.calls,1);
+  assert.equal(dust.points,2200);
+  assert.ok(dust.far.light>0 && dust.far.radius<dust.near.radius && dust.near.radius<=2.5);
+  // A solid square of the same span would have uniform brightness.
+  assert.ok(dust.near.light<dust.near.peak*(dust.near.radius*2+1)**2*.85);
+  assert.equal(dust.inside.light,0);
+  for (const sample of [dust.close,dust.transition])
+    assert.ok(Math.abs(sample.light/dust.near.light-.5)<.08);
   const [[ionRed,ionBlue],[dustRed,dustBlue]]=await page.evaluate(cometPixels);
   assert.ok(ionBlue>ionRed*1.6 && dustRed>dustBlue*1.4 && dustBlue>0);
   if (dir) for(const seconds of [0,30,75,120,180,240,0]){

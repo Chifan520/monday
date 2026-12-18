@@ -16,7 +16,8 @@ const cases = [
   ['earth',1440,900,''],
   ['saturn',1440,900,'#saturn'],
   ['desktop-wide',1920,1080,''],
-  ['archive',1440,900,'']
+  ['archive',1440,900,''],
+  ['belt',1920,1080,'']
 ];
 
 async function compare(page, name, actual) {
@@ -72,7 +73,15 @@ async function check(browser,[name,width,height,hash]) {
       await document.fonts.ready;
       await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
     });
-    if (name==='archive' || name==='earth') {
+    if (name==='belt') {
+      // An almost edge-on map puts the nearer arc between the Sun and the camera.
+      await page.evaluate(()=>{
+        camDist=targetDist=45.5;
+        rotX=.025;
+        rotY=-1.66;
+        openPanel(MOON_DATA);
+      });
+    } else if (name==='archive' || name==='earth') {
       const {x,y}=await page.evaluate(()=>{
         const p=planetMeshes.find(p=>p.en==='Earth').mesh.position.clone().project(camera);
         return {x:(1+p.x)*innerWidth/2,y:(1-p.y)*innerHeight/2};
@@ -82,7 +91,7 @@ async function check(browser,[name,width,height,hash]) {
     }
     await page.mouse.move(1,1);
     const near=name==='sun' || name==='earth' || name==='saturn';
-    const details=near || name==='archive';
+    const details=near || name==='archive' || name==='belt';
     await page.waitForFunction(({near,details})=>!fly && !modelRequests.size && notice.hidden &&
       !!zoomedPlanet===near && panel.classList.contains('open')===details &&
       featurePanel.classList.contains('open')===near,{near,details});
@@ -111,7 +120,8 @@ async function check(browser,[name,width,height,hash]) {
       if (!near) {
         if (zoomedPlanet || !orbitLines.visible || detailModels.size || left.right>0)
           problems.push('全景或单击错误进入近景');
-        if (details && panelBody.querySelector('.p-en').textContent!=='EARTH') problems.push('单击未选中地球');
+        const expected=name==='belt' ? 'MOON' : 'EARTH';
+        if (details && panelBody.querySelector('.p-en').textContent!==expected) problems.push('全景资料目标不符');
       } else {
         const {x,y,size}=framing();
         if (planetKey(zoomedPlanet)!==name) problems.push('观测目标');

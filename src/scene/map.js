@@ -1,13 +1,3 @@
-function particles(positions, colors, size, opacity, attenuate) {
-  const geometry=new THREE.BufferGeometry();
-  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
-  return new THREE.Points(geometry,new THREE.PointsMaterial({
-    size,vertexColors:true,sizeAttenuation:attenuate,opacity,transparent:true,
-    blending:THREE.AdditiveBlending,depthWrite:false
-  }));
-}
-
 function buildSky() {
   const xyz=[],rgb=[],diameters=[];
   function star(x,y,z,light,size) {
@@ -146,7 +136,7 @@ function buildOrbits() {
 }
 
 function buildBelt(parts) {
-  const xyz=[],rgb=[], transform = new THREE.Object3D();
+  const transform = new THREE.Object3D();
   for (let i=0; i<3; i++) {
     const rock = new THREE.InstancedMesh(parts['rock'+i].geometry,
       new THREE.MeshLambertMaterial({color:0x897b71}),32);
@@ -160,13 +150,48 @@ function buildBelt(parts) {
     }
     system.add(rock);
   }
+  const xyz=[],brightness=[];
   for (let i=0;i<2200;i++) {
     const a=Math.random()*TAU, r=39.5+3*(Math.random()+Math.random()-1);
     xyz.push(r*Math.cos(a),Math.random()*1.6-.8,r*Math.sin(a));
-    const l=.36+.56*Math.random();
-    rgb.push(l,l*.92,l*.83);
+    brightness.push(.36+.56*Math.random());
   }
-  system.add(particles(xyz,rgb,.20,.24,true));
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
+  geometry.setAttribute('brightness',new THREE.Float32BufferAttribute(brightness,1));
+  const dust=new THREE.Points(geometry,new THREE.ShaderMaterial({
+    uniforms:{viewport:{value:viewport},renderDensity,systemOpacity},
+    transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,
+    vertexShader:`
+      uniform vec2 viewport;
+      uniform float renderDensity,systemOpacity;
+      attribute float brightness;
+      varying vec4 tint;
+      varying float softness;
+      void main(){
+        vec4 p=modelViewMatrix*vec4(position,1.);
+        float depth=-p.z;
+        // Preserve the distant belt's perspective. Only the mesh rocks grow
+        // beyond five CSS pixels as the camera passes through the belt.
+        float diameter=min(.1*viewport.y/max(depth,1.),2.75+2.4*brightness);
+        // Choose the outline in CSS pixels too, so a resolution change
+        // mid-drag cannot switch a fleck back to a square.
+        softness=smoothstep(2.25,3.5,diameter);
+        gl_PointSize=diameter*renderDensity;
+        tint=vec4(brightness*vec3(1.,.92,.83),.24*systemOpacity*smoothstep(1.5,7.5,depth));
+        gl_Position=projectionMatrix*p;
+      }`,
+    fragmentShader:`
+      varying vec4 tint;
+      varying float softness;
+      void main(){
+        vec2 q=gl_PointCoord*2.-1.;
+        q.x+=(tint.r-.64)*q.y;
+        float edge=smoothstep(.10,1.,dot(q,q));
+        gl_FragColor=vec4(tint.rgb,tint.a*(1.-softness*edge));
+      }`
+  }));
+  system.add(dust);
 }
 
 // Fade the rest of the system before culling it. Avoid a single frame in
