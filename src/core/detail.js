@@ -28,13 +28,16 @@ function loadDetail(key) {
   // Coalesce back-to-back selections before reading the file. Decode, build
   // shader materials, upload each map and bind the mesh on separate frames.
   const task = (async()=>{
-    const owner=bodies.find(p=>planetKey(p)===key);
+    const owner=targetByKey.get(key);
     await new Promise(requestAnimationFrame);
     if (owner!==zoomedPlanet) return null;
     const parts=await SolarAssets.load(key);
     await new Promise(requestAnimationFrame);
-    if (owner!==zoomedPlanet) return null;
-    const model = SolarMaterials.model(key, parts, owner.low);
+    if (owner!==zoomedPlanet) {
+      SolarAssets.discard(parts);
+      return null;
+    }
+    const model=owner.anchor ? SmallWorlds.model(owner,parts[key]) : SolarMaterials.model(key,parts,owner.low);
     try {
       await prepareMaps(model,owner);
       if (owner===zoomedPlanet) await new Promise(requestAnimationFrame);

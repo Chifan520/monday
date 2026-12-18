@@ -1,9 +1,9 @@
 // ── Mars ──────────────────────────────────────────────────────────────────────
 (window.PLANET_DEFS || (window.PLANET_DEFS = {}))['mars'] = {
   features: [
-    { key:'olympus',   title:'奥林匹斯山 Olympus Mons',     desc:'太阳系最高火山，峰顶高于基准面21,229m，约为珠穆朗玛峰的2.4倍。底部直径约600km，面积相当于法国。为盾形火山，因火星无板块运动，同一火山可长期堆积，寿命逾数十亿年。' },
-    { key:'valles',    title:'水手号峡谷 Valles Marineris',  desc:'太阳系最大峡谷系统，长约4,000km（相当于北京到拉萨的往返），宽达200km，最深7km。由地壳拉伸和塌陷形成，非流水侵蚀。峡谷壁暴露数层古老岩层，记录火星地质史。' },
-    { key:'polar_ice', title:'极地冰盖 Polar Caps',          desc:'南北极均有冰盖，由水冰和干冰（固态CO₂）组成。夏季部分干冰升华，冰盖缩小；冬季CO₂重新凝结，覆盖更广。北极冠全年存在的水冰厚度可达3km，是未来载人探索的重要水资源。' },
+    { key:'olympus', title:'奥林匹斯山', en:'Olympus Mons', desc:'这座火山的坡度很缓，从高处更容易看出它宽阔的底座和山顶套叠的凹坑。熔岩长期从相近的位置喷出，使山体不断长高。' },
+    { key:'valles', title:'水手号峡谷', en:'Valles Marineris', desc:'沿赤道附近寻找一条横贯高原的暗色裂谷。地壳受拉伸后断裂下陷，随后发生的滑坡等过程又拓宽了谷壁。' },
+    { key:'polar_ice', title:'极地冰盖', en:'Polar Ice Caps', desc:'两极的亮色区域会随季节伸缩。冬季，大气中的二氧化碳在极地凝结成干冰。春季干冰升华，露出下方更持久的冰层。' },
   ],
   drawIllo(key, ctx, w) {
     function spot(cx, cy, rx, ry, col, alpha) {

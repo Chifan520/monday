@@ -1,20 +1,25 @@
 // Analytic soft shadows, local to a planet and its moons. In view space
 // each blocker is a centre and radius, in units of the receiving globe.
 const Eclipses = (() => {
+  const single=`
+    float shadow(vec3 point, vec3 light, vec4 blocker) {
+      if (blocker.w<=0.) return 1.;
+      vec3 d=blocker.xyz-point;
+      float along=dot(d,light);
+      if (along<=0.) return 1.;
+      float distanceToRay=length(d-light*along);
+      float edge=min(.6*blocker.w,.004+.006*along);
+      return .25+.75*smoothstep(blocker.w-edge,blocker.w+edge,distanceToRay);
+    }
+  `;
   const fragment=`
     #ifdef BLOCKERS
+      ${single}
       uniform vec4 blockers[BLOCKERS];
       float transmission(vec3 point, vec3 light) {
         float through=1.;
         for (int i=0;i<BLOCKERS;i++) {
-          vec4 blocker=blockers[i];
-          if (blocker.w<=0.) continue;
-          vec3 d=blocker.xyz-point;
-          float along=dot(d,light);
-          if (along<=0.) continue;
-          float distanceToRay=length(d-light*along);
-          float edge=min(.6*blocker.w,.004+.006*along);
-          through*=.25+.75*smoothstep(blocker.w-edge,blocker.w+edge,distanceToRay);
+          through*=shadow(point,light,blockers[i]);
         }
         return through;
       }
@@ -34,7 +39,9 @@ const Eclipses = (() => {
   function update() {
     viewRotation.setFromMatrix4(camera.matrixWorldInverse);
     for (const m of satellites) {
-      const p=m.parent, surface=p.low.userData.eclipse;
+      const p=m.parent;
+      if (!p.mesh.visible && !m.mesh.visible) continue;
+      const surface=p.low.userData.eclipse;
       const light=surface.illumination.value;
       if (!m.index) {
         light.copy(p.mesh.position).negate().transformDirection(camera.matrixWorldInverse)
@@ -57,5 +64,5 @@ const Eclipses = (() => {
       } else reverse.w=0;
     }
   }
-  return {fragment,create,update};
+  return {single,fragment,create,update};
 })();

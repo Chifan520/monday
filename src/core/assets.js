@@ -66,6 +66,7 @@ const SolarAssets = (() => {
         const parts = {};
         gltf.scene.traverse(obj => { if (obj.isMesh) parts[obj.name] = obj; });
         if (!parts[key === 'overview' ? 'sun_low' : key]) {
+          discard(parts);
           entry.reject(new Error('缺少主网格 ' + key));
           return;
         }
@@ -74,6 +75,18 @@ const SolarAssets = (() => {
     } catch (err) {
       entry.reject(err);
     }
+  }
+
+  // Cancelled GLTF loads may already own decoded ImageBitmaps, before the
+  // renderer has wrapped any of their maps in shader uniforms.
+  function discard(parts) {
+    const resources=new Set();
+    for (const {geometry,material} of Object.values(parts)) {
+      resources.add(geometry);
+      resources.add(material);
+      for (const item of Object.values(material)) if (item?.isTexture) resources.add(item);
+    }
+    dispose(resources);
   }
 
   // Each detail GLB owns all of its buffers and images. No overview textures are released here.
@@ -87,11 +100,15 @@ const SolarAssets = (() => {
         if (!u.shared && u.value && u.value.isTexture) resources.add(u.value);
       }
     });
+    dispose(resources);
+  }
+
+  function dispose(resources) {
     resources.forEach(item => {
       item.dispose();
       if (item.isTexture && item.image && item.image.close) item.image.close();
     });
   }
 
-  return { load, receive, release };
+  return { load, receive, release, discard };
 })();

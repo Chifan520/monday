@@ -15,6 +15,9 @@ function cometTailGeometry() {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setIndex(idx);
+  // The vertices encode ribbon parameters, not scene positions. The mesh
+  // transform below bounds both ribbons for Three's ordinary frustum test.
+  geo.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1);
   return geo;
 }
 const sharedCometTailGeo = cometTailGeometry();
@@ -22,18 +25,22 @@ const cometAnti = new THREE.Vector3();
 const cometVel = new THREE.Vector3();
 
 const COMETS = [];
-function buildComets() {
-  COMETS.push(comet(19,176,-.36,1.08,.00018),
-               comet(25,210,.53,-2.63,.00024),
-               comet(28,192,.23,2.96,.00021));
-  for (const c of COMETS) updateComet(c,0);
+function buildComets(parts) {
+  for (const data of COMET_ARCHIVES) {
+    const c=comet(parts[data.key+'_low'].geometry,...data.path);
+    c.target=SmallWorlds.register(data.key,{...data,kind:'comet',r:.18},c.head);
+    c.target.comet=c;
+    COMETS.push(c);
+    updateComet(c,0);
+  }
 }
 
-function comet(perihelion,aphelion,inclination,phase,speed) {
+function comet(geometry,perihelion,aphelion,inclination,phase,speed) {
   const a = (perihelion + aphelion) / 2;
   const e = (aphelion - perihelion) / (aphelion + perihelion);
 
-  const head = new THREE.Mesh(new THREE.IcosahedronGeometry(0.18, 1), new THREE.MeshBasicMaterial({ color: 0xccddff }));
+  const head = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: 0xccddff }));
+  head.scale.setScalar(.18);
   system.add(head);
 
   const tailMat = new THREE.ShaderMaterial({
@@ -61,7 +68,7 @@ function comet(perihelion,aphelion,inclination,phase,speed) {
         side/=max(.001,length(side));
         float width=mix(.16+.26*u,.21+1.18*u,dust);
         vRibbon=vec3(u,v,dust);
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(center+side*(v*width),1.);
+        gl_Position=projectionMatrix*viewMatrix*vec4(center+side*(v*width),1.);
       }`,
     fragmentShader: `
       uniform float activity, systemOpacity;
@@ -75,7 +82,6 @@ function comet(perihelion,aphelion,inclination,phase,speed) {
       }`
   });
   const tail = new THREE.Mesh(sharedCometTailGeo, tailMat);
-  tail.frustumCulled = false;
   system.add(tail);
 
   return {head,tail,a,e,inclination,start:phase,phase,speed};
@@ -92,6 +98,7 @@ function cometPosition(c, phase, out) {
 function updateComet(c, dt60) {
   c.phase += c.speed * (1+c.e*Math.cos(c.phase))**2 * .5 * dt60;
   const r = cometPosition(c, c.phase, c.head.position);
+  c.target.mesh.position.copy(c.head.position);
   cometPosition(c, c.phase + 0.01, cometVel);
   cometVel.sub(c.head.position).negate();
   cometAnti.copy(c.head.position).normalize();
@@ -104,4 +111,9 @@ function updateComet(c, dt60) {
   u.lag.value.copy(cometVel);
   u.tailLen.value = THREE.MathUtils.clamp(220 / Math.max(14, r), 2.5, 16);
   u.activity.value = (1-THREE.MathUtils.smoothstep(r, 18, 155)) * .68;
+  c.tail.visible=u.activity.value>0;
+  c.tail.position.copy(c.head.position);
+  // The curved dust path stays inside the ion tail length. Allow the
+  // full half-width at the outer edge so a tail may enter before its head.
+  c.tail.scale.setScalar(u.tailLen.value+1.39);
 }

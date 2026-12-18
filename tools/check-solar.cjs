@@ -15,7 +15,7 @@ async function open(browser, options) {
   page.on('request', req => { if (/^https?:/.test(req.url())) errors.push(req.url()); });
   await page.context().setOffline(true);
   await page.goto(url);
-  await page.waitForFunction(() => document.querySelectorAll('#bodies button').length === 10);
+  await page.waitForFunction(() => document.querySelectorAll('#bodies button').length === 25);
   return page;
 }
 async function shot(page, key) {
@@ -52,7 +52,8 @@ async function checkPanels(page, key, near) {
       if (items.length!==features.length || items.some((el,i)=>
         el.querySelector('.fp-feature-title').textContent!==features[i].title ||
         el.querySelector('.fp-feature-desc').textContent!==features[i].desc ||
-        el.querySelector('canvas')?.width!==48)) issues.push('incomplete feature list');
+        el.querySelector('canvas')?.width!==112 ||
+        el.querySelector('canvas')?.getBoundingClientRect().width!==56)) issues.push('incomplete feature list');
       if (left.width!==260 || left.top!==right.top || left.bottom>innerHeight-16 ||
         items.at(-1).getBoundingClientRect().bottom>left.bottom || fpBody.scrollTop) issues.push('left panel overflow');
       const {x,y,size}=framing();

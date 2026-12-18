@@ -1,9 +1,9 @@
 // ── Jupiter ───────────────────────────────────────────────────────────────────
 (window.PLANET_DEFS || (window.PLANET_DEFS = {}))['jupiter'] = {
   features: [
-    { key:'great_red', title:'大红斑 Great Red Spot',       desc:'已持续至少358年的巨大反气旋风暴，宽度现约为1.3倍地球直径（持续缩小中，19世纪时曾达3倍地球直径）。风速可达432km/h。其砖红色成因尚未完全确定，可能与高层大气中的复杂有机分子有关。' },
-    { key:'bands',     title:'云带结构 Belt-Zone',           desc:'木星大气由明暗交替的云带组成，明亮带为上升气流（zone）、暗带为下沉气流（belt）。不同纬度以相反方向高速流动，风速差异在交界处产生强烈湍流和涡旋，形成丰富的云层纹理。' },
-    { key:'galilean',  title:'伽利略卫星 Galilean Moons',   desc:'木星四大卫星——伊奥（剧烈火山活动）、欧罗巴（冰下海洋，可能存在生命）、加尼米德（太阳系最大卫星）、卡利斯托（古老陨击表面）。由伽利略于1610年发现，证明并非一切天体均绕地球运转。' },
+    { key:'great_red', title:'大红斑', en:'Great Red Spot', desc:'找一找南半球被浅色云丝围住的红褐色椭圆。周围的急流把这场反气旋风暴夹在中间，边缘云丝的运动比中心更明显。' },
+    { key:'bands', title:'云带与急流', en:'Belts and Jets', desc:'沿纬线观察深浅相间的条带。它们交界处的云向不同方向移动，风速的差异把云团拉成长丝，有时还会卷出一串小涡旋。' },
+    { key:'galilean', title:'伽利略卫星', en:'Galilean Moons', desc:'从内向外依次是木卫一、二、三、四。它们有时排成一线，有时重叠在木星前方。若在云层上看到移动的暗点，那可能是卫星的影子。' },
   ],
   drawIllo(key, ctx, w) {
     function spot(cx, cy, rx, ry, col, alpha) {

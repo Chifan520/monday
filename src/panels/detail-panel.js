@@ -3,11 +3,9 @@ function openPanel(p) {
   Instruments.dismiss();
   inspected=p;
   requestScene();
-  renderPanel(p, !!zoomedPlanet);
+  renderPanel(p);
   panel.inert = false;
   panelBody.scrollTop = 0;
-  const link = panelBody.querySelector('.p-subtitle-link');
-  if (link) enablePanelButton(link);
   document.getElementById('archive').setAttribute('aria-expanded', 'true');
 }
 
@@ -26,7 +24,7 @@ function closePanel() {
   document.getElementById('archive').setAttribute('aria-expanded', 'false');
 }
 
-// The original close control and Earth/Moon links have custom styling.
+// The original close control and family links have custom styling.
 function enablePanelButton(element) {
   element.setAttribute('role', 'button');
   element.tabIndex = 0;

@@ -5,6 +5,7 @@ let lastTap = null, gesture = null;
 function cancelInput() {
   gesture=null;
   lastTap=null;
+  hideHint();
 }
 
 // Resize the stored map zoom relative to the new viewport, never its angles.
@@ -29,19 +30,41 @@ function resizeView(oldWidth,oldHeight) {
   else camDist=targetDist;
 }
 
+const orderedTargets=[], smallTargets=[];
 function buildNavigation() {
   const nav=document.getElementById('bodies');
-  for (const p of bodies) {
-    const btn=document.createElement('button');
-    btn.dataset.key=planetKey(p);
-    btn.title='查看'+p.name+'近景';
-    btn.setAttribute('aria-pressed','false');
-    btn.setAttribute('aria-keyshortcuts',String(nav.childElementCount));
-    btn.setAttribute('aria-label',btn.title);
-    btn.textContent=p.name;
-    btn.onclick=()=>zoomToPlanet(p);
-    nav.append(btn);
+  // Keep the original 0–9 bindings and arrow order. The menu groups children
+  // with their parent, without adding keyboard shortcuts to double-digit rows.
+  orderedTargets.push(...targetByKey.values());
+  smallTargets.push(...orderedTargets.filter(p=>p.anchor || p===MOON_DATA));
+  function family(title,members) {
+    const row=document.createElement('div');
+    row.className='family';
+    row.setAttribute('role','group');
+    row.setAttribute('aria-label',title || members[0].name);
+    if (title) {
+      const label=document.createElement('span');
+      label.textContent=title;
+      row.append(label);
+    }
+    for (const p of members) {
+      const btn=document.createElement('button');
+      btn.dataset.key=planetKey(p);
+      btn.title='查看'+p.name+'近景';
+      btn.setAttribute('aria-pressed','false');
+      const index=bodies.indexOf(p);
+      if (index>=0) btn.setAttribute('aria-keyshortcuts',String(index));
+      btn.setAttribute('aria-label',btn.title);
+      btn.textContent=p.name;
+      btn.onclick=()=>zoomToPlanet(p);
+      row.append(btn);
+    }
+    nav.append(row);
   }
+  family('恒星',[SUN_DATA]);
+  family('内行星',planetMeshes.slice(0,2));
+  for (const p of planetMeshes.slice(2)) family('',[p,...p.moons]);
+  family('彗星',COMETS.map(c=>c.target));
 }
 function selectNav(p) {
   const reset=document.getElementById('reset');
@@ -98,22 +121,32 @@ function zoomToPlanet(p, instant=false, origin=null, fromHistory=false) {
   departing = null;
   if (!previous && !home) home = origin || overviewPose();
   home.pointer=null;
+  if (!home.poses) home.poses=new Map();
   if (previous && previous!==p) {
+    if (zoomedPlanet) home.poses.set(previous,{
+      x:fly ? fly.toX : rotX, y:fly ? fly.toY : rotY,
+      ratio:targetDist/closeDistance(previous)
+    });
+    SmallWorlds.detach(previous);
     showModel(previous, previous.low);
     present(previous,0,0);
   }
   zoomedPlanet = p;
+  SmallWorlds.attach(p);
   document.body.classList.add('zoom');
   const key = planetKey(p);
   if (previous && previous!==p && portrait>isolateAt) {
     // A direct change from the Sun to a small moon must not fly through the Sun.
     // The Moon returns to its map orbit when it becomes the target itself.
-    if (p===MOON_DATA && previous===p.parentPlanet) placeSatellite(satellites.find(m=>m.lunar),0);
+    if (p.satellite) placeSatellite(p.satellite,0);
     p.mesh.getWorldPosition(focus);
     camDist=closeDistance(p)*1.45;
     portrait=1;
   }
-  beginFly(closeDistance(p), p.en==='Saturn' ? .38 : .13, 0, instant ? 0 : previous ? .52 : 1.05);
+  const saved=home.poses.get(p);
+  const distance=THREE.MathUtils.clamp(closeDistance(p)*(saved?.ratio || 1),minCloseDistance(p),closeDistance(p));
+  const pitch=key==='saturn' ? .38 : key==='enceladus' ? -.46 : key==='triton' ? -.22 : .13;
+  beginFly(distance,saved?.x ?? pitch,saved?.y ?? 0,instant ? 0 : previous ? .52 : 1.05);
   const immediate=fly.duration===0;
   openPanelForZoom(p);
   selectNav(p);
@@ -186,7 +219,7 @@ function zoomOut({history=false,restoreArchive=false}={}) {
 function applyHash() {
   if (!ready || syncingHash) return;
   const key = location.hash.slice(1);
-  const target = bodies.find(p => planetKey(p) === key);
+  const target = targetByKey.get(key);
   if (target) {
     if (zoomedPlanet !== target) zoomToPlanet(target, false, null, true);
   } else if (zoomedPlanet) {

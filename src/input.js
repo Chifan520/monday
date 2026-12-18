@@ -6,12 +6,10 @@ const hitRay = new THREE.Ray();
 const hitInverse = new THREE.Matrix4();
 let lastDrag=-Infinity;
 const dragGraceMs=90;
-function getRayHit(x,y,includeRings=false) {
-  mouse.set(x/innerWidth*2-1,1-y/innerHeight*2);
-  raycaster.setFromCamera(mouse,camera);
-  let best = null, bestDistSq = Infinity;
+function solidHit(includeRings) {
+  let best = null, bestDistSq = Infinity, ringGap=false;
   for (const p of bodies) {
-    if ((zoomedPlanet && p!==zoomedPlanet) || !p.mesh.visible) continue;
+    if (!p.mesh.visible || (zoomedPlanet && p!==zoomedPlanet && p.parentPlanet!==zoomedPlanet)) continue;
     hitInverse.copy(p.axis.matrixWorld).invert();
     hitRay.copy(raycaster.ray).applyMatrix4(hitInverse);
     // Undo the model's polar flattening before intersecting a unit sphere.
@@ -31,6 +29,7 @@ function getRayHit(x,y,includeRings=false) {
           const rx = hitRay.origin.x + t * hitRay.direction.x;
           const rz = hitRay.origin.z + t * hitRay.direction.z;
           const u=(Math.hypot(rx,rz)-1.17)/1.2;
+          if (u>=0 && u<=1) ringGap=true;
           for (const band of RING_BANDS) {
             if (u<band[0] || u>band[1]) continue;
             const d2=hitPoint.set(rx,0,rz).applyMatrix4(p.axis.matrixWorld).distanceToSquared(raycaster.ray.origin);
@@ -41,7 +40,76 @@ function getRayHit(x,y,includeRings=false) {
       }
     }
   }
+  // Only the nucleus is solid. A sweeping tail or enlarged hit area cannot
+  // claim a planet, foreground satellite or Saturn's physical ring bands.
+  for (const p of smallTargets) {
+    if (!p.anchor || !p.anchor.visible || (zoomedPlanet && p.parentPlanet!==zoomedPlanet)) continue;
+    minorSphere.center.copy(p.anchor.position);
+    minorSphere.radius=p.satellite ? p.satellite.radius : p.r;
+    if (!raycaster.ray.intersectSphere(minorSphere,hitPoint)) continue;
+    const d2=hitPoint.distanceToSquared(raycaster.ray.origin);
+    if (d2<bestDistSq) { best=p; bestDistSq=d2; }
+  }
+  return best || (ringGap ? gapHit : null);
+}
+
+const minorSphere=new THREE.Sphere();
+const gapHit=Symbol('gap');
+const projectedPoint=new THREE.Vector3();
+function getRayHit(x,y,includeRings=false) {
+  mouse.set(x/innerWidth*2-1,1-y/innerHeight*2);
+  raycaster.setFromCamera(mouse,camera);
+  if (zoomedPlanet?.anchor) {
+    // Only clicks in the isolated view need the true irregular silhouette.
+    const body=zoomedPlanet.model.userData.body;
+    return raycaster.intersectObject(body,false).length ? zoomedPlanet : null;
+  }
+  const hit=solidHit(includeRings);
+  if (hit) return hit===gapHit ? null : hit;
+  // Only bare sky may expand a tiny target. Check the line of sight through
+  // the candidate centre to exclude hidden moons, including behind the rings.
+  let best=null, projected=false, limit=10*10;
+  for (const p of smallTargets) {
+    const mesh=p.anchor || p.mesh;
+    if (!mesh.visible || (zoomedPlanet && p.parentPlanet!==zoomedPlanet)) continue;
+    const q=projectedPoint.copy(mesh.position).project(camera);
+    if (Math.abs(q.z)>1 || Math.abs(q.x)>1 || Math.abs(q.y)>1) continue;
+    const dx=(q.x-mouse.x)*innerWidth*.5, dy=(q.y-mouse.y)*innerHeight*.5;
+    const d2=dx*dx+dy*dy;
+    if (d2>=limit) continue;
+    projected=true;
+    raycaster.setFromCamera(q,camera);
+    if (solidHit(true)===p) { best=p; limit=d2; }
+  }
+  if (projected) raycaster.setFromCamera(mouse,camera);
   return best;
+}
+
+const objectHint=document.getElementById('hint');
+let hintTimer=0, hinted=null, hintWidth=0;
+function hideHint() {
+  if (!hinted) return;
+  clearTimeout(hintTimer);
+  hinted=null;
+  objectHint.style.display='none';
+}
+function showHint(p,x,y) {
+  if ((!p?.parentPlanet && !p?.comet) || document.body.classList.contains('clear')) {
+    hideHint();
+    return;
+  }
+  // Read layout once on entry, not on every move over the same moon.
+  if (hinted!==p) {
+    hinted=p;
+    objectHint.textContent=p.name+' · '+p.en;
+    objectHint.style.display='block';
+    hintWidth=objectHint.offsetWidth;
+  }
+  const right=innerWidth-(inspected ? 343 : 6);
+  objectHint.style.left=Math.max(6,x+hintWidth+16<right ? x+14 : x-14-hintWidth)+'px';
+  objectHint.style.top=(y>52 ? y-39 : y+15)+'px';
+  clearTimeout(hintTimer);
+  hintTimer=setTimeout(hideHint,1600);
 }
 
 function scrollDistance(d) {
@@ -67,6 +135,19 @@ function bindWheelZoom() {
       else scrollDistance(pixels*.14);
       return;
     }
+    if (inward && zoomedPlanet && !fly && now>=ignoreInwardUntil && zoomedPlanet.moons?.length && e.target===canvas) {
+      const child=getRayHit(e.clientX,e.clientY,true);
+      if (child?.parentPlanet===zoomedPlanet) {
+        if (gesture?.hit!==child || now-gesture.at>520) gesture={hit:child,total:0};
+        gesture.at=now;
+        gesture.total+=Math.abs(pixels);
+        if (gesture.total>=86) {
+          ignoreInwardUntil=now+260;
+          zoomToPlanet(child);
+        }
+        return;
+      }
+    }
     if (inward && zoomedPlanet) {
       cancel();
       if (!fly && now>=ignoreInwardUntil) {
@@ -80,11 +161,11 @@ function bindWheelZoom() {
     }
     if (!inward && zoomedPlanet && !fly) {
       const baseDist=closeDistance(zoomedPlanet);
-      if (targetDist<baseDist-.05) {
+      if (targetDist<baseDist*.999) {
         cancel();
         targetDist=Math.min(baseDist,targetDist+pixels*targetDist*.0014);
         requestScene();
-        if (targetDist>=baseDist-.05) {
+        if (targetDist>=baseDist*.999) {
           targetDist=baseDist;
           ignoreOutwardUntil=now+220;
         }
@@ -161,7 +242,9 @@ function bindInput() {
     return Math.hypot(a.x-b.x,a.y-b.y);
   };
   bindWheelZoom();
+  canvas.addEventListener('pointerleave',hideHint);
   canvas.addEventListener('pointerdown',e=>{
+    hideHint();
     if (e.button!==0 || !ready) return;
     // The second press starts the double click. Its release can be delayed by
     // a held button or a busy rendering frame on a software WebGL backend.
@@ -175,7 +258,9 @@ function bindInput() {
   canvas.addEventListener('pointermove',e=>{
     const pointer=pointers.get(e.pointerId);
     if (!pointer) {
+      if (!ready || fly || zoomedPlanet?.anchor) return;
       const hover=getRayHit(e.clientX,e.clientY,true);
+      showHint(hover,e.clientX,e.clientY);
       canvas.style.cursor=hover?'pointer':'grab';
       return;
     }
@@ -204,7 +289,7 @@ function bindInput() {
     if (Instruments.dismiss() || Instruments.restore()) { lastTap=null; return; }
     const p=getRayHit(e.clientX,e.clientY,true);
     if (lastTap && Math.hypot(lastTap.x-e.clientX,lastTap.y-e.clientY)<16) {
-      if (p || lastTap.p) zoomToPlanet(p || lastTap.p);
+      if (p || lastTap.p) zoomToPlanet(lastTap.p || p);
       else zoomOut();
       lastTap=null;
     } else {
@@ -217,7 +302,7 @@ function bindInput() {
             if (lastTap===tap && !dragging && !zoomedPlanet) openPanel(p);
           },doubleClickMs);
         } else openPanel(p);
-      } else if (p && zoomedPlanet && !inspected) openPanel(p);
+      } else if (p && zoomedPlanet && inspected!==p) openPanel(p);
       else if (!p && !zoomedPlanet) closePanel();
     }
   }

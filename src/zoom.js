@@ -24,7 +24,8 @@ function present(p, amount, dt) {
   if (p.model===p.low) return;
   const goal=THREE.MathUtils.smoothstep(amount,isolateAt,.9);
   // A slow file read can finish after the camera. Never pop in a full layer.
-  detail.value=THREE.MathUtils.clamp(goal,detail.value-dt*4,detail.value+dt*4);
+  const rise=Math.min(dt*4,p.model.userData.maxDetailStep ?? 1);
+  detail.value=THREE.MathUtils.clamp(goal,detail.value-dt*4,detail.value+rise);
 }
 
 // Keep the original side panels clear of the globe. Hiding a panel never moves the camera.
@@ -37,6 +38,10 @@ function closeDistance(p,w=innerWidth,h=innerHeight) {
   const tanHalf = Math.tan(camera.fov * Math.PI / 360);
   const {x, y, size} = framing(w,h);
   const dGlobe = Math.hypot(p.r, p.r * h / tanHalf / size);
+  // Leave room for the two tails at first sight, and for polar plumes.
+  if (p.comet) return p.r*5*h/tanHalf/size;
+  if (p.anchor) return dGlobe*(p.key==='enceladus' ? 1.34 :
+    p.key==='io' || p.key==='triton' ? 1.15 : p.parentPlanet.en==='Mars' ? 1.10 : 1.015);
   if (p.en !== 'Saturn') return dGlobe;
   const left = 16 + 260 + 16, right = w - 16 - 320 - 16;
   const halfW = Math.max(48, Math.min(x - left, right - x));
@@ -48,6 +53,7 @@ function closeDistance(p,w=innerWidth,h=innerHeight) {
 function minCloseDistance(p) {
   const tanHalf = Math.tan(camera.fov * Math.PI / 360);
   if (p.en === 'Saturn') return Math.hypot(p.r, p.r * innerHeight / tanHalf / framing().size);
+  if (p.anchor) return Math.max(1.88*p.r, .65*Math.hypot(p.r,p.r*innerHeight/tanHalf/framing().size));
   return Math.max(p.r * 1.65, closeDistance(p) * .65);
 }
 
@@ -83,6 +89,7 @@ function updateCamera(dt) {
         if (departing) {
           showModel(departing,departing.low);
           present(departing,0,0);
+          SmallWorlds.detach(departing);
         }
         departing = null;
         home = null;
@@ -117,7 +124,14 @@ function updateCamera(dt) {
   camera.position.set(Math.sin(rotY)*Math.cos(rotX),Math.sin(rotX),Math.cos(rotY)*Math.cos(rotX))
     .multiplyScalar(camDist).add(focus);
   camera.lookAt(focus);
-  const {x,y}=framing();
+  let {x,y,size}=framing();
+  const subject=zoomedPlanet || departing;
+  if (subject?.comet) {
+    // Shift the nucleus back to centre as the tails move out of frame.
+    const u=THREE.MathUtils.smoothstep(camDist/closeDistance(subject),.22,1);
+    x-=size*.216*u;
+    y+=size*.123*u;
+  } else if (subject?.key==='enceladus') y-=size*.062;
   camera.setViewOffset(innerWidth,innerHeight,(innerWidth*.5-x)*portrait,
     (innerHeight*.5-y)*portrait,innerWidth,innerHeight);
   camera.updateMatrixWorld();

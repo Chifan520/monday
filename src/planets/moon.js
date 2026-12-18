@@ -1,11 +1,12 @@
 // ── Moon (Luna) ───────────────────────────────────────────────────────────────
 (window.PLANET_DEFS || (window.PLANET_DEFS = {}))['moon'] = {
   features: [
-    { key:'maria',      title:'月海 Lunar Maria',           desc:'月球正面暗色区域，约占可见面积31%。由约30-39亿年前的玄武岩熔岩流填充巨大撞击盆地形成。雨海直径1,123km，静海直径873km。月海陨击坑密度远低于月陆，表明其表面相对年轻。' },
-    { key:'highlands',  title:'月陆 Highlands',             desc:'亮色斜长岩高地，覆盖月球大部分表面，是月球最古老的地壳（>44亿年）。由月球早期岩浆洋结晶形成，轻质斜长石上浮堆积。月陆陨击坑极其密集，记录着太阳系早期剧烈撞击史。' },
-    { key:'south_pole', title:'南极-艾特肯盆地 SPA Basin',  desc:'太阳系最大确认撞击盆地，直径约2,500km，深达13km。位于月球背面南极附近，形成于约42亿年前。盆地底部暴露下月壳甚至上月幔物质，是研究月球内部结构的重要窗口。中国嫦娥四号在此区域实现人类首次月球背面着陆。' },
+    { key:'maria', title:'月海', en:'Lunar Maria', desc:'月面上几块连成片的暗色平原，曾被早期观测者当作海洋。实际铺在这里的是冷却后的玄武岩，表面的撞击坑比周围高地少。' },
+    { key:'highlands', title:'月陆', en:'Lunar Highlands', desc:'月海之间较亮的部分是高地。富含斜长石的古老岩石反射了更多阳光。沿明暗交界线观察，低角度的光会把坑壁的影子拉长。' },
+    { key:'south_pole', title:'南极－艾特肯盆地', en:'South Pole–Aitken', desc:'转向月背，寻找靠近南极的宽阔低地。古老撞击让深处的岩石有机会出现在表面，嫦娥六号从这片盆地带回了月背样品。' },
   ],
   drawIllo(key, ctx, w) {
+    const random=illustrationRandom(key);
     function crater(cx, cy, r, col) {
       ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.fillStyle=col; ctx.fill();
       ctx.beginPath(); ctx.arc(cx-1,cy-1,r*0.4,0,Math.PI);
@@ -22,7 +23,7 @@
       highlands() {
         ctx.fillStyle='#000'; ctx.fillRect(0,0,w,w);
         ctx.beginPath(); ctx.arc(w/2,w/2,18,0,Math.PI*2); ctx.fillStyle='#ccd'; ctx.fill();
-        for(let i=0;i<40;i++) crater(4+Math.random()*40,4+Math.random()*40,1+Math.random()*3,'rgba(180,180,190,0.5)');
+        for(let i=0;i<40;i++) crater(4+random()*40,4+random()*40,1+random()*3,'rgba(180,180,190,0.5)');
       },
       south_pole() {
         ctx.fillStyle='#000'; ctx.fillRect(0,0,w,w);

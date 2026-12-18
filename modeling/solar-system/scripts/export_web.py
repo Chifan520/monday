@@ -1,4 +1,4 @@
-"""Export a saved SolarSystem.blend. Does not write back to the source scene."""
+"""Export a saved SolarSystem or SmallWorlds atlas without modifying its source."""
 import sys
 from pathlib import Path
 import base64
@@ -16,6 +16,59 @@ def clouds_to_color(mat):
         tree.links.remove(link)
     tree.links.new(tex.outputs['Color'], bsdf.inputs['Base Color'])
     mat.surface_render_method = 'DITHERED'
+
+
+def small_world_layers(group):
+    """Bake a single low atlas plus five distinct, decimated silhouettes.
+
+    Access the packed albedo, not a second set of source maps. The atlas
+    layout travels in the glTF extras so the web app needs no tile list.
+    """
+    import numpy as np
+    with bpy.data.libraries.load(str(ROOT/'SmallWorlds.blend'), link=False) as (source, targets):
+        targets.objects = sorted(source.collections)
+    objects = targets.objects
+    if len(objects) != 15 or any(obj is None for obj in objects):
+        raise ValueError('SmallWorlds.blend must have fifteen named collections and meshes.')
+    image = bpy.data.images.new('Minor worlds', 1024, 512, alpha=False)
+    pixels = np.zeros((512, 1024, 4), dtype='f')
+    for i, obj in enumerate(objects):
+        bsdf = obj.active_material.node_tree.nodes['Principled BSDF']
+        small = bsdf.inputs['Base Color'].links[0].from_node.image.copy()
+        small.scale(248, 120)
+        # Four pixels of wrapped padding horizontally and polar padding vertically.
+        tile = np.array(small.pixels[:], dtype='f').reshape(120, 248, 4)
+        x, y = i%4*256, (3-i//4)*128
+        tile = np.pad(tile, ((0, 0), (4, 4), (0, 0)), mode='wrap')
+        pixels[y:y+128, x:x+256] = np.pad(tile, ((4, 4), (0, 0), (0, 0)), mode='edge')
+        bpy.data.images.remove(small)
+    image.pixels.foreach_set(pixels.ravel())
+    with tempfile.TemporaryDirectory() as tmp:
+        dest = Path(tmp)/'minor_atlas.jpg'
+        image.filepath_raw = str(dest)
+        image.file_format = 'JPEG'
+        image.save(quality=89)
+        packed = bpy.data.images.load(str(dest))
+        packed.pack()
+    mat = bpy.data.materials.new('Minor worlds')
+    tree = mat.node_tree
+    tex = tree.nodes.new('ShaderNodeTexImage')
+    tex.image = packed
+    tree.links.new(tex.outputs['Color'], tree.nodes['Principled BSDF'].inputs['Base Color'])
+    tiles = ' '.join(obj.name for obj in objects)
+    for obj in objects:
+        if obj.name not in ('phobos', 'deimos', 'halley', 'hale-bopp', '67p'):
+            continue
+        low = bpy.data.objects.new(obj.name+'_low', obj.data.copy())
+        low.data.materials.clear()
+        low.data.materials.append(mat)
+        group.objects.link(low)
+        # Keep real silhouette differences down to a few pixels on the sky map.
+        low.modifiers.new('Overview', 'DECIMATE').ratio = .009
+        graph = bpy.context.evaluated_depsgraph_get()
+        low.data = bpy.data.meshes.new_from_object(low.evaluated_get(graph))
+        low.modifiers.clear()
+        low['tiles'] = tiles
 
 
 def overview_layers(group):
@@ -80,9 +133,14 @@ for c in scene.collection.children:
     c.hide_viewport = False
     c.hide_render = False
 bpy.context.view_layer.update()
-overview_layers(scene.collection.children['overview'])
+main_atlas = 'overview' in scene.collection.children
+if main_atlas:
+    overview_layers(scene.collection.children['overview'])
+    small_world_layers(scene.collection.children['overview'])
 bpy.context.view_layer.update()
 for group in scene.collection.children:
+    if '--overview-only' in sys.argv and group.name != 'overview':
+        continue
     bpy.ops.object.select_all(action='DESELECT')
     for part in group.objects:
         part.select_set(True)
@@ -99,7 +157,9 @@ for group in scene.collection.children:
     bpy.ops.export_scene.gltf(
         filepath=str(dest),export_format='GLB', use_selection=True, export_animations=False,
         export_cameras=False,export_lights=False,export_yup=True,export_image_format='AUTO',
-        export_copyright='Planet maps: Solar System Scope, CC BY 4.0; https://www.solarsystemscope.com/textures/')
+        export_extras=group.name == 'overview',
+        export_copyright=('Planet maps: Solar System Scope, CC BY 4.0; https://www.solarsystemscope.com/textures/'
+                          if main_atlas else 'monday / procedural geological illustration'))
     if web:
         # One payload per LOD. Script transport works from file:// without an HTTP server.
         data=base64.b64encode(dest.read_bytes()).decode('ascii')

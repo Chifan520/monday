@@ -144,11 +144,11 @@ async function recovery(browser) {
   const page=await open(browser,()=>{
     window.Worker=undefined;
     Uint8Array.fromBase64=undefined;
-    let fail=true;
+    const failures=new Set(['earth','enceladus','67p']);
     const append=Node.prototype.appendChild;
     Node.prototype.appendChild=function(child) {
-      if (fail && child.src?.endsWith('/earth.glb.js')) {
-        fail=false;
+      const key=child.src?.match(/\/([^/]+)\.glb\.js$/)?.[1];
+      if (failures.delete(key)) {
         queueMicrotask(()=>child.dispatchEvent(new Event('error')));
         return child;
       }
@@ -156,12 +156,21 @@ async function recovery(browser) {
     };
   });
   await idle(page);
-  await page.keyboard.press('3');
-  await page.locator('#notice button').waitFor();
-  assert.ok(await page.evaluate(()=>zoomedPlanet.model===zoomedPlanet.low && notice.textContent.includes('全景模型')));
-  await page.locator('#notice button').click();
-  await page.waitForFunction(()=>zoomedPlanet.model!==zoomedPlanet.low && notice.hidden);
-  await idle(page);
+  for (const key of ['earth','enceladus','67p']) {
+    if (key==='earth') await page.keyboard.press('3');
+    else await page.evaluate(k=>zoomToPlanet(targetByKey.get(k)),key);
+    await page.locator('#notice button').waitFor();
+    await idle(page);
+    assert.ok(await page.evaluate(k=>{
+      const p=zoomedPlanet;
+      return p===targetByKey.get(k) && p.model===p.low && p.mesh.visible &&
+        p.model.userData.body.visible && notice.textContent.includes('全景模型') &&
+        (!p.anchor || p.model.userData.body.material.uniforms.albedo.value.image.width===1024);
+    },key));
+    await page.locator('#notice button').click();
+    await page.waitForFunction(()=>zoomedPlanet.model!==zoomedPlanet.low && notice.hidden);
+    await idle(page);
+  }
   await page.close();
   console.log('PASS: unavailable WebGL, missing local HD package, retry, worker-free and atob fallback.');
 }

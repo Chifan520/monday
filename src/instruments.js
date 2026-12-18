@@ -26,12 +26,15 @@ const Instruments = (() => {
       menu.hidden=false;
       el(key).setAttribute('aria-expanded','true');
       const selected=key==='catalog' && menu.querySelector('[aria-pressed=true]');
-      (selected || menu.querySelector('button')).focus({preventScroll:true});
+      const focus=selected || menu.querySelector('button');
+      focus.focus({preventScroll:true});
+      focus.scrollIntoView({block:'nearest'});
     }
   }
   function clearView(on) {
     dismiss();
     clear=on;
+    hideHint();
     document.body.classList.toggle('clear',on);
     orbitLines.visible=!on && el('orbits').getAttribute('aria-pressed')==='true';
     requestScene();
@@ -123,7 +126,8 @@ const Instruments = (() => {
     el('minus').onclick=()=>scrollDistance(targetDist*.25);
     function navigate(step) {
       const from=zoomedPlanet || inspected || SUN_DATA;
-      zoomToPlanet(bodies[(bodies.indexOf(from)+step+bodies.length)%bodies.length]);
+      const n=orderedTargets.length;
+      zoomToPlanet(orderedTargets[(orderedTargets.indexOf(from)+step+n)%n]);
     }
     window.addEventListener('keydown',e=>{
       if (e.metaKey || e.altKey || e.ctrlKey || !ready) return;

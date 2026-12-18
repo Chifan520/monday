@@ -54,8 +54,12 @@ footer [hidden], body:not(.zoom) footer .near, .zoom footer .map { display: none
   font-size: 11px; background: rgba(1,10,22,.92); color: #a1c7d3;
   border: 1px solid rgba(78,170,172,.19); border-radius: 5px;
 }
-#bodies:not([hidden]) { display: grid; grid-template-columns: repeat(2,1fr); width: 178px; }
-#bodies button { min-height: 38px; }
+#bodies { width: 356px; max-height: calc(100vh - 78px); overflow-y: auto; }
+#bodies .family { display: flex; align-items: center; border-bottom: 1px solid rgba(78,170,172,.12); }
+#bodies .family:last-child { border-bottom: none; }
+#bodies button { min-height: 36px; padding: 0 9px; white-space: nowrap; }
+#bodies :where(.family > :first-child) { text-align: left; width: 77px; padding-left: 9px; color: #c2dced; }
+#bodies button:hover, #bodies button:focus-visible { color: #d3edff; background: rgba(78,170,172,.12); }
 #bodies button[aria-pressed=true] { color: #6dbcb7; }
 #options button:not(#plus,#minus) {
   width: 100%; text-align: left; display: flex; justify-content: space-between; align-items: center; padding: 0 12px;
@@ -67,3 +71,27 @@ footer [hidden], body:not(.zoom) footer .near, .zoom footer .map { display: none
 .scale { display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
 .scale button { width: 38px; font-size: 17px; }
 #options kbd { color: #7894ba; }
+
+/* Only the bilingual name shares the illustration row. The text below keeps
+   the full column width. Use the extra space on taller screens between entries. */
+/* Reserve the 20px hint, its 22px bottom inset and a 12px gap. */
+#feature-panel { max-height: calc(100vh - var(--panel-top) - 54px); }
+#fp-body {
+  /* Two paddings and three double gaps share surplus height on the Sun. */
+  --extra: clamp(0px, (var(--panel-height) - 612px) / 8, 4px);
+  padding: calc(14px + var(--extra)) 16px calc(16px + var(--extra));
+}
+.fp-feature { margin-bottom: calc(14px + 2 * var(--extra)); }
+.fp-feature:last-child { margin-bottom: 0; }
+.fp-feature-header { gap: 12px; margin-bottom: 8px; }
+.fp-feature-canvas { width: 56px; height: 56px; }
+.fp-feature-title, .fp-feature-en { line-height: 15px; }
+.fp-feature-en {
+  margin-top: 4px; color: rgba(200,230,240,.69);
+  font-size: 11px; letter-spacing: .8px;
+}
+.fp-feature-desc { margin-top: 0; line-height: 1.8; text-wrap: pretty; }
+.p-moons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.p-subtitle-link:focus-visible { outline: 1px solid #6dbcb7; }
+.p-simulation { margin-top: 9px; }
+.p-en { overflow-wrap: anywhere; }

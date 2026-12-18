@@ -1,0 +1,132 @@
+{"test":"playback","version":"before","id":1,"count":150,"firstMs":321,"gpu":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)","overview":{"fps":44.02,"frameP95Ms":30.3,"draws":36},"earth":{"fps":25.27,"frameP95Ms":46.3,"draws":7}}
+{"test":"playback","version":"after","id":1,"count":150,"firstMs":269,"gpu":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)","overview":{"fps":42.7,"frameP95Ms":38.8,"draws":29},"earth":{"fps":22.08,"frameP95Ms":74.5,"draws":7}}
+{"test":"playback","version":"after","id":2,"count":150,"firstMs":263,"gpu":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)","overview":{"fps":44.3,"frameP95Ms":27.7,"draws":29},"earth":{"fps":22.83,"frameP95Ms":53.7,"draws":7}}
+{"test":"playback","version":"before","id":2,"count":150,"firstMs":309,"gpu":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)","overview":{"fps":48.21,"frameP95Ms":24.6,"draws":36},"earth":{"fps":16.92,"frameP95Ms":122.2,"draws":7}}
+{"test":"playback","version":"before","id":3,"count":150,"firstMs":305,"gpu":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)","overview":{"fps":47.71,"frameP95Ms":24,"draws":36},"earth":{"fps":24.77,"frameP95Ms":55.4,"draws":7}}
+{"test":"playback","version":"after","id":3,"count":150,"firstMs":275,"gpu":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)","overview":{"fps":43.73,"frameP95Ms":27.3,"draws":29},"earth":{"fps":25.24,"frameP95Ms":49.6,"draws":7}}
+{"test":"playback","version":"after","id":4,"count":150,"firstMs":265,"gpu":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)","overview":{"fps":48.28,"frameP95Ms":23.1,"draws":29},"earth":{"fps":25.43,"frameP95Ms":49.6,"draws":7}}
+{"test":"playback","version":"before","id":4,"count":150,"firstMs":303,"gpu":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)","overview":{"fps":43.91,"frameP95Ms":30.7,"draws":36},"earth":{"fps":26.53,"frameP95Ms":42.5,"draws":7}}
+{"test":"playback","version":"before","id":5,"count":150,"firstMs":307,"gpu":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)","overview":{"fps":46.82,"frameP95Ms":24.8,"draws":36},"earth":{"fps":25.04,"frameP95Ms":50.9,"draws":7}}
+{"test":"playback","version":"after","id":5,"count":150,"firstMs":265,"gpu":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)","overview":{"fps":48.02,"frameP95Ms":24.4,"draws":29},"earth":{"fps":25.95,"frameP95Ms":42.1,"draws":7}}
+{"test":"playback","version":"after","id":6,"count":150,"firstMs":267,"gpu":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)","overview":{"fps":48.16,"frameP95Ms":23.9,"draws":29},"earth":{"fps":26.56,"frameP95Ms":42.9,"draws":7}}
+{"test":"playback","version":"before","id":6,"count":150,"firstMs":306,"gpu":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)","overview":{"fps":47.86,"frameP95Ms":23.1,"draws":36},"earth":{"fps":26.7,"frameP95Ms":42.1,"draws":7}}
+{"test":"firstWheel","version":"before","key":"sun","run":1,"wheel":true,"readyMs":4450,"frames":21,"p95Ms":57.3,"maxMs":57.4,"slowestFrame":1}
+{"test":"firstWheel","version":"after","key":"sun","run":1,"wheel":true,"readyMs":4048,"frames":23,"p95Ms":50.1,"maxMs":82.5,"slowestFrame":15}
+{"test":"firstWheel","version":"before","key":"earth","run":1,"wheel":true,"readyMs":4307,"frames":29,"p95Ms":41.8,"maxMs":50.1,"slowestFrame":1}
+{"test":"firstWheel","version":"after","key":"earth","run":1,"wheel":true,"readyMs":3737,"frames":31,"p95Ms":50,"maxMs":116.7,"slowestFrame":13}
+{"test":"firstWheel","version":"before","key":"jupiter","run":1,"wheel":true,"readyMs":4358,"frames":28,"p95Ms":41.7,"maxMs":58.4,"slowestFrame":1}
+{"test":"firstWheel","version":"after","key":"jupiter","run":1,"wheel":true,"readyMs":3836,"frames":24,"p95Ms":75,"maxMs":83.3,"slowestFrame":17}
+{"test":"firstWheel","version":"before","key":"saturn","run":1,"wheel":true,"readyMs":4347,"frames":25,"p95Ms":50.1,"maxMs":58.3,"slowestFrame":13}
+{"test":"firstWheel","version":"after","key":"saturn","run":1,"wheel":true,"readyMs":3629,"frames":24,"p95Ms":91.7,"maxMs":116.6,"slowestFrame":10}
+{"test":"firstWheel","version":"after","key":"sun","run":2,"wheel":true,"readyMs":3602,"frames":24,"p95Ms":50,"maxMs":66.6,"slowestFrame":16}
+{"test":"firstWheel","version":"before","key":"sun","run":2,"wheel":true,"readyMs":4311,"frames":22,"p95Ms":114.9,"maxMs":125.8,"slowestFrame":22}
+{"test":"firstWheel","version":"after","key":"earth","run":2,"wheel":true,"readyMs":4113,"frames":31,"p95Ms":49.8,"maxMs":49.9,"slowestFrame":1}
+{"test":"firstWheel","version":"before","key":"earth","run":2,"wheel":true,"readyMs":4333,"frames":31,"p95Ms":41.7,"maxMs":50.4,"slowestFrame":1}
+{"test":"firstWheel","version":"after","key":"jupiter","run":2,"wheel":true,"readyMs":3628,"frames":27,"p95Ms":75,"maxMs":75.1,"slowestFrame":17}
+{"test":"firstWheel","version":"before","key":"jupiter","run":2,"wheel":true,"readyMs":4325,"frames":27,"p95Ms":41.9,"maxMs":50,"slowestFrame":1}
+{"test":"firstWheel","version":"after","key":"saturn","run":2,"wheel":true,"readyMs":3640,"frames":23,"p95Ms":91.4,"maxMs":141.7,"slowestFrame":9}
+{"test":"firstWheel","version":"before","key":"saturn","run":2,"wheel":true,"readyMs":4256,"frames":25,"p95Ms":49.8,"maxMs":58.3,"slowestFrame":16}
+{"test":"firstWheel","version":"before","key":"sun","run":3,"wheel":true,"readyMs":4497,"frames":24,"p95Ms":49.9,"maxMs":50,"slowestFrame":1}
+{"test":"firstWheel","version":"after","key":"sun","run":3,"wheel":true,"readyMs":3859,"frames":23,"p95Ms":51.7,"maxMs":125,"slowestFrame":23}
+{"test":"firstWheel","version":"before","key":"earth","run":3,"wheel":true,"readyMs":4356,"frames":30,"p95Ms":42.3,"maxMs":50.1,"slowestFrame":1}
+{"test":"firstWheel","version":"after","key":"earth","run":3,"wheel":true,"readyMs":3671,"frames":30,"p95Ms":50.2,"maxMs":116.7,"slowestFrame":12}
+{"test":"firstWheel","version":"before","key":"jupiter","run":3,"wheel":true,"readyMs":4322,"frames":27,"p95Ms":42.2,"maxMs":50.1,"slowestFrame":1}
+{"test":"firstWheel","version":"after","key":"jupiter","run":3,"wheel":true,"readyMs":3618,"frames":27,"p95Ms":75.2,"maxMs":76.5,"slowestFrame":18}
+{"test":"firstWheel","version":"before","key":"saturn","run":3,"wheel":true,"readyMs":4696,"frames":25,"p95Ms":50,"maxMs":50.1,"slowestFrame":15}
+{"test":"firstWheel","version":"after","key":"saturn","run":3,"wheel":true,"readyMs":4377,"frames":22,"p95Ms":99.1,"maxMs":149.9,"slowestFrame":10}
+{"test":"portraits","run":1,"key":"phobos","closest":false,"count":60,"fps":35.77,"p95Ms":34.1,"draws":3,"cache":1,"geometries":30,"textures":18,"programs":27}
+{"test":"portraits","run":1,"key":"phobos","closest":true,"count":60,"fps":26.94,"p95Ms":47.8,"draws":3,"cache":1,"geometries":30,"textures":18,"programs":27}
+{"test":"portraits","run":1,"key":"europa","closest":false,"count":60,"fps":39.23,"p95Ms":28.6,"draws":3,"cache":2,"geometries":31,"textures":20,"programs":27}
+{"test":"portraits","run":1,"key":"europa","closest":true,"count":60,"fps":30.44,"p95Ms":38.4,"draws":3,"cache":2,"geometries":31,"textures":20,"programs":27}
+{"test":"portraits","run":1,"key":"enceladus","closest":false,"count":60,"fps":50.97,"p95Ms":22.9,"draws":4,"cache":3,"geometries":33,"textures":22,"programs":28}
+{"test":"portraits","run":1,"key":"enceladus","closest":true,"count":60,"fps":36.26,"p95Ms":30.5,"draws":4,"cache":3,"geometries":33,"textures":22,"programs":28}
+{"test":"portraits","run":1,"key":"67p","closest":false,"count":60,"fps":41.62,"p95Ms":28.5,"draws":5,"cache":3,"geometries":36,"textures":22,"programs":29}
+{"test":"portraits","run":1,"key":"67p","closest":true,"count":60,"fps":27.99,"p95Ms":40.3,"draws":4,"cache":3,"geometries":36,"textures":22,"programs":29}
+{"test":"portraits","run":2,"key":"phobos","closest":false,"count":60,"fps":37.3,"p95Ms":30.6,"draws":3,"cache":3,"geometries":36,"textures":22,"programs":29}
+{"test":"portraits","run":2,"key":"phobos","closest":true,"count":60,"fps":27.3,"p95Ms":44.6,"draws":3,"cache":3,"geometries":36,"textures":22,"programs":29}
+{"test":"portraits","run":2,"key":"europa","closest":false,"count":60,"fps":38.78,"p95Ms":29.2,"draws":3,"cache":3,"geometries":35,"textures":22,"programs":29}
+{"test":"portraits","run":2,"key":"europa","closest":true,"count":60,"fps":27.46,"p95Ms":50.2,"draws":3,"cache":3,"geometries":35,"textures":22,"programs":29}
+{"test":"portraits","run":2,"key":"enceladus","closest":false,"count":60,"fps":52.16,"p95Ms":21.8,"draws":4,"cache":3,"geometries":34,"textures":22,"programs":28}
+{"test":"portraits","run":2,"key":"enceladus","closest":true,"count":60,"fps":36.44,"p95Ms":29.8,"draws":4,"cache":3,"geometries":34,"textures":22,"programs":28}
+{"test":"portraits","run":2,"key":"67p","closest":false,"count":60,"fps":42.57,"p95Ms":26.6,"draws":5,"cache":3,"geometries":36,"textures":22,"programs":29}
+{"test":"portraits","run":2,"key":"67p","closest":true,"count":60,"fps":27.73,"p95Ms":42.9,"draws":4,"cache":3,"geometries":36,"textures":22,"programs":29}
+{"test":"portraits","run":3,"key":"phobos","closest":false,"count":60,"fps":38.09,"p95Ms":30.3,"draws":3,"cache":3,"geometries":36,"textures":22,"programs":29}
+{"test":"portraits","run":3,"key":"phobos","closest":true,"count":60,"fps":27.02,"p95Ms":48.8,"draws":3,"cache":3,"geometries":36,"textures":22,"programs":29}
+{"test":"portraits","run":3,"key":"europa","closest":false,"count":60,"fps":37.28,"p95Ms":32.5,"draws":3,"cache":3,"geometries":35,"textures":22,"programs":29}
+{"test":"portraits","run":3,"key":"europa","closest":true,"count":60,"fps":30.18,"p95Ms":38.9,"draws":3,"cache":3,"geometries":35,"textures":22,"programs":29}
+{"test":"portraits","run":3,"key":"enceladus","closest":false,"count":60,"fps":57.76,"p95Ms":19.9,"draws":4,"cache":3,"geometries":34,"textures":22,"programs":28}
+{"test":"portraits","run":3,"key":"enceladus","closest":true,"count":60,"fps":35.98,"p95Ms":31.2,"draws":4,"cache":3,"geometries":34,"textures":22,"programs":28}
+{"test":"portraits","run":3,"key":"67p","closest":false,"count":60,"fps":42.3,"p95Ms":26.9,"draws":5,"cache":3,"geometries":36,"textures":22,"programs":29}
+{"test":"portraits","run":3,"key":"67p","closest":true,"count":60,"fps":27.71,"p95Ms":41.7,"draws":4,"cache":3,"geometries":36,"textures":22,"programs":29}
+{"test":"firstVisit","version":"after","key":"phobos","run":1,"wheel":false,"readyMs":4681,"frames":32,"p95Ms":58.3,"maxMs":107.7,"slowestFrame":18}
+{"test":"firstVisit","version":"after","key":"europa","run":1,"wheel":false,"readyMs":3616,"frames":36,"p95Ms":65,"maxMs":107.9,"slowestFrame":20}
+{"test":"firstVisit","version":"after","key":"enceladus","run":1,"wheel":false,"readyMs":4314,"frames":40,"p95Ms":58.4,"maxMs":108.4,"slowestFrame":20}
+{"test":"firstVisit","version":"after","key":"halley","run":1,"wheel":false,"readyMs":3658,"frames":34,"p95Ms":92.2,"maxMs":109.1,"slowestFrame":20}
+{"test":"firstVisit","version":"after","key":"hale-bopp","run":1,"wheel":false,"readyMs":3616,"frames":33,"p95Ms":116.6,"maxMs":133.3,"slowestFrame":5}
+{"test":"firstVisit","version":"after","key":"67p","run":1,"wheel":false,"readyMs":4354,"frames":35,"p95Ms":83.3,"maxMs":107.2,"slowestFrame":23}
+{"test":"firstVisit","version":"after","key":"phobos","run":2,"wheel":false,"readyMs":4213,"frames":34,"p95Ms":58.3,"maxMs":118.4,"slowestFrame":20}
+{"test":"firstVisit","version":"after","key":"europa","run":2,"wheel":false,"readyMs":4096,"frames":32,"p95Ms":115.6,"maxMs":158.3,"slowestFrame":9}
+{"test":"firstVisit","version":"after","key":"enceladus","run":2,"wheel":false,"readyMs":3588,"frames":38,"p95Ms":83.4,"maxMs":125,"slowestFrame":17}
+{"test":"firstVisit","version":"after","key":"halley","run":2,"wheel":false,"readyMs":3598,"frames":37,"p95Ms":83,"maxMs":108.2,"slowestFrame":20}
+{"test":"firstVisit","version":"after","key":"hale-bopp","run":2,"wheel":false,"readyMs":3630,"frames":32,"p95Ms":83.6,"maxMs":115.9,"slowestFrame":20}
+{"test":"firstVisit","version":"after","key":"67p","run":2,"wheel":false,"readyMs":4143,"frames":35,"p95Ms":83.3,"maxMs":106.7,"slowestFrame":23}
+{"test":"firstVisit","version":"after","key":"phobos","run":3,"wheel":false,"readyMs":3668,"frames":38,"p95Ms":117,"maxMs":141.6,"slowestFrame":6}
+{"test":"firstVisit","version":"after","key":"europa","run":3,"wheel":false,"readyMs":4045,"frames":37,"p95Ms":66.7,"maxMs":108.3,"slowestFrame":19}
+{"test":"firstVisit","version":"after","key":"enceladus","run":3,"wheel":false,"readyMs":4241,"frames":42,"p95Ms":50,"maxMs":99.4,"slowestFrame":19}
+{"test":"firstVisit","version":"after","key":"halley","run":3,"wheel":false,"readyMs":3617,"frames":35,"p95Ms":83.3,"maxMs":100,"slowestFrame":19}
+{"test":"firstVisit","version":"after","key":"hale-bopp","run":3,"wheel":false,"readyMs":3936,"frames":33,"p95Ms":83.3,"maxMs":116.8,"slowestFrame":18}
+{"test":"firstVisit","version":"after","key":"67p","run":3,"wheel":false,"readyMs":3676,"frames":36,"p95Ms":83.3,"maxMs":116.6,"slowestFrame":24}
+{"test":"unbatchedFlight","version":"before","key":"sun","run":1,"wheel":true,"readyMs":4320,"frames":23,"p95Ms":81.7,"maxMs":125.8,"slowestFrame":20}
+{"test":"unbatchedFlight","version":"after","key":"sun","run":1,"wheel":true,"readyMs":4222,"frames":24,"p95Ms":66.7,"maxMs":116.8,"slowestFrame":24}
+{"test":"unbatchedFlight","version":"before","key":"earth","run":1,"wheel":true,"readyMs":3682,"frames":29,"p95Ms":50.1,"maxMs":126,"slowestFrame":12}
+{"test":"unbatchedFlight","version":"after","key":"earth","run":1,"wheel":true,"readyMs":4325,"frames":31,"p95Ms":108.3,"maxMs":450,"slowestFrame":2}
+{"test":"unbatchedFlight","version":"before","key":"jupiter","run":1,"wheel":true,"readyMs":4667,"frames":29,"p95Ms":42.3,"maxMs":50,"slowestFrame":1}
+{"test":"unbatchedFlight","version":"after","key":"jupiter","run":1,"wheel":true,"readyMs":4229,"frames":25,"p95Ms":441.7,"maxMs":791.8,"slowestFrame":3}
+{"test":"unbatchedFlight","version":"before","key":"saturn","run":1,"wheel":true,"readyMs":4628,"frames":22,"p95Ms":50,"maxMs":51.4,"slowestFrame":15}
+{"test":"unbatchedFlight","version":"after","key":"saturn","run":1,"wheel":true,"readyMs":4301,"frames":23,"p95Ms":450,"maxMs":756.8,"slowestFrame":3}
+{"test":"unbatchedFlight","version":"after","key":"sun","run":2,"wheel":true,"readyMs":4315,"frames":23,"p95Ms":58.4,"maxMs":58.5,"slowestFrame":1}
+{"test":"unbatchedFlight","version":"before","key":"sun","run":2,"wheel":true,"readyMs":4333,"frames":23,"p95Ms":50.4,"maxMs":125,"slowestFrame":22}
+{"test":"unbatchedFlight","version":"after","key":"earth","run":2,"wheel":true,"readyMs":4231,"frames":29,"p95Ms":116.9,"maxMs":440.6,"slowestFrame":2}
+{"test":"unbatchedFlight","version":"before","key":"earth","run":2,"wheel":true,"readyMs":4309,"frames":27,"p95Ms":106.8,"maxMs":117.2,"slowestFrame":27}
+{"test":"unbatchedFlight","version":"after","key":"jupiter","run":2,"wheel":true,"readyMs":4266,"frames":26,"p95Ms":66.8,"maxMs":451.8,"slowestFrame":2}
+{"test":"unbatchedFlight","version":"before","key":"jupiter","run":2,"wheel":true,"readyMs":4386,"frames":27,"p95Ms":50.4,"maxMs":75.1,"slowestFrame":23}
+{"test":"unbatchedFlight","version":"after","key":"saturn","run":2,"wheel":true,"readyMs":4264,"frames":24,"p95Ms":66.6,"maxMs":441.7,"slowestFrame":2}
+{"test":"unbatchedFlight","version":"before","key":"saturn","run":2,"wheel":true,"readyMs":4364,"frames":24,"p95Ms":41.8,"maxMs":50.1,"slowestFrame":1}
+{"test":"unbatchedFlight","version":"before","key":"sun","run":3,"wheel":true,"readyMs":4484,"frames":23,"p95Ms":42.1,"maxMs":49.9,"slowestFrame":1}
+{"test":"unbatchedFlight","version":"after","key":"sun","run":3,"wheel":true,"readyMs":4594,"frames":24,"p95Ms":67.3,"maxMs":124.5,"slowestFrame":24}
+{"test":"unbatchedFlight","version":"before","key":"earth","run":3,"wheel":true,"readyMs":4452,"frames":31,"p95Ms":43.2,"maxMs":50.2,"slowestFrame":1}
+{"test":"unbatchedFlight","version":"after","key":"earth","run":3,"wheel":true,"readyMs":4315,"frames":29,"p95Ms":116.7,"maxMs":449.9,"slowestFrame":2}
+{"test":"unbatchedFlight","version":"before","key":"jupiter","run":3,"wheel":true,"readyMs":4356,"frames":28,"p95Ms":41.7,"maxMs":49.8,"slowestFrame":1}
+{"test":"unbatchedFlight","version":"after","key":"jupiter","run":3,"wheel":true,"readyMs":4236,"frames":26,"p95Ms":75.4,"maxMs":448.2,"slowestFrame":2}
+{"test":"unbatchedFlight","version":"before","key":"saturn","run":3,"wheel":true,"readyMs":4358,"frames":25,"p95Ms":50.1,"maxMs":50.9,"slowestFrame":16}
+{"test":"unbatchedFlight","version":"after","key":"saturn","run":3,"wheel":true,"readyMs":4232,"frames":26,"p95Ms":456.9,"maxMs":785.3,"slowestFrame":3}
+{"test":"combinedLayers","version":"after","key":"phobos","run":1,"wheel":false,"readyMs":3667,"frames":37,"p95Ms":66.6,"maxMs":109.2,"slowestFrame":19}
+{"test":"combinedLayers","version":"after","key":"europa","run":1,"wheel":false,"readyMs":3635,"frames":35,"p95Ms":83.4,"maxMs":108.4,"slowestFrame":19}
+{"test":"combinedLayers","version":"after","key":"enceladus","run":1,"wheel":false,"readyMs":4355,"frames":42,"p95Ms":42.6,"maxMs":149.6,"slowestFrame":20}
+{"test":"combinedLayers","version":"after","key":"halley","run":1,"wheel":false,"readyMs":3623,"frames":36,"p95Ms":49.9,"maxMs":241.7,"slowestFrame":17}
+{"test":"combinedLayers","version":"after","key":"hale-bopp","run":1,"wheel":false,"readyMs":3615,"frames":28,"p95Ms":99.2,"maxMs":283.4,"slowestFrame":19}
+{"test":"combinedLayers","version":"after","key":"67p","run":1,"wheel":false,"readyMs":3636,"frames":38,"p95Ms":92.6,"maxMs":132.5,"slowestFrame":19}
+{"test":"combinedLayers","version":"after","key":"phobos","run":2,"wheel":false,"readyMs":3660,"frames":38,"p95Ms":58.3,"maxMs":108.3,"slowestFrame":20}
+{"test":"combinedLayers","version":"after","key":"europa","run":2,"wheel":false,"readyMs":3667,"frames":36,"p95Ms":66.7,"maxMs":116.7,"slowestFrame":18}
+{"test":"combinedLayers","version":"after","key":"enceladus","run":2,"wheel":false,"readyMs":3646,"frames":43,"p95Ms":34.3,"maxMs":158.4,"slowestFrame":20}
+{"test":"combinedLayers","version":"after","key":"halley","run":2,"wheel":false,"readyMs":3612,"frames":38,"p95Ms":50,"maxMs":225,"slowestFrame":20}
+{"test":"combinedLayers","version":"after","key":"hale-bopp","run":2,"wheel":false,"readyMs":4244,"frames":36,"p95Ms":75,"maxMs":225,"slowestFrame":17}
+{"test":"combinedLayers","version":"after","key":"67p","run":2,"wheel":false,"readyMs":3794,"frames":39,"p95Ms":99.4,"maxMs":125,"slowestFrame":20}
+{"test":"combinedLayers","version":"after","key":"phobos","run":3,"wheel":false,"readyMs":4061,"frames":38,"p95Ms":66.6,"maxMs":108.4,"slowestFrame":20}
+{"test":"combinedLayers","version":"after","key":"europa","run":3,"wheel":false,"readyMs":3854,"frames":36,"p95Ms":67.6,"maxMs":108.4,"slowestFrame":20}
+{"test":"combinedLayers","version":"after","key":"enceladus","run":3,"wheel":false,"readyMs":3652,"frames":42,"p95Ms":34.2,"maxMs":158.3,"slowestFrame":20}
+{"test":"combinedLayers","version":"after","key":"halley","run":3,"wheel":false,"readyMs":3606,"frames":37,"p95Ms":50,"maxMs":216.6,"slowestFrame":19}
+{"test":"combinedLayers","version":"after","key":"hale-bopp","run":3,"wheel":false,"readyMs":3610,"frames":36,"p95Ms":65.8,"maxMs":217.5,"slowestFrame":18}
+{"test":"combinedLayers","version":"after","key":"67p","run":3,"wheel":false,"readyMs":3630,"frames":35,"p95Ms":108.4,"maxMs":133.4,"slowestFrame":19}
+{"test":"extraWarmup","version":"before","key":"earth","run":1,"wheel":true,"readyMs":4309,"frames":27,"p95Ms":125,"maxMs":173.7,"slowestFrame":27}
+{"test":"extraWarmup","version":"after","key":"earth","run":1,"wheel":true,"readyMs":3611,"frames":30,"p95Ms":41.7,"maxMs":116.6,"slowestFrame":13}
+{"test":"extraWarmup","version":"before","key":"jupiter","run":1,"wheel":true,"readyMs":4177,"frames":28,"p95Ms":65.7,"maxMs":66.5,"slowestFrame":11}
+{"test":"extraWarmup","version":"after","key":"jupiter","run":1,"wheel":true,"readyMs":3684,"frames":23,"p95Ms":100,"maxMs":100.2,"slowestFrame":18}
+{"test":"extraWarmup","version":"before","key":"saturn","run":1,"wheel":true,"readyMs":4221,"frames":23,"p95Ms":66.3,"maxMs":100.3,"slowestFrame":4}
+{"test":"extraWarmup","version":"after","key":"saturn","run":1,"wheel":true,"readyMs":3684,"frames":23,"p95Ms":91.6,"maxMs":141.6,"slowestFrame":9}
+{"test":"extraWarmup","version":"after","key":"earth","run":2,"wheel":true,"readyMs":4266,"frames":28,"p95Ms":101.6,"maxMs":249.5,"slowestFrame":1}
+{"test":"extraWarmup","version":"before","key":"earth","run":2,"wheel":true,"readyMs":4582,"frames":27,"p95Ms":117,"maxMs":150,"slowestFrame":26}
+{"test":"extraWarmup","version":"after","key":"jupiter","run":2,"wheel":true,"readyMs":4139,"frames":27,"p95Ms":67.6,"maxMs":75.1,"slowestFrame":18}
+{"test":"extraWarmup","version":"before","key":"jupiter","run":2,"wheel":true,"readyMs":4170,"frames":26,"p95Ms":57.9,"maxMs":75.4,"slowestFrame":10}
+{"test":"extraWarmup","version":"after","key":"saturn","run":2,"wheel":true,"readyMs":3621,"frames":23,"p95Ms":91.6,"maxMs":116.5,"slowestFrame":10}
+{"test":"extraWarmup","version":"before","key":"saturn","run":2,"wheel":true,"readyMs":4169,"frames":24,"p95Ms":50,"maxMs":75.1,"slowestFrame":10}

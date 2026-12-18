@@ -1,6 +1,6 @@
 # Solar System · 太阳系天体模型
 
-用 Blender 5.3.1 打开 [SolarSystem.blend](../../modeling/solar-system/SolarSystem.blend)。主场景按相机取景排列，方便检查模型和材质。按 F12 可渲染全套天体。25 张模型贴图已打包，直接打开工程无需联网。
+用 Blender 5.3.1 打开 [SolarSystem.blend](../../modeling/solar-system/SolarSystem.blend)。主场景按相机取景排列，方便检查模型和材质。按 F12 可渲染太阳、八颗行星和月球。25 张模型贴图已打包，直接打开工程无需联网。另一个源文件 [SmallWorlds.blend](../../modeling/solar-system/SmallWorlds.blend) 包含 12 颗卫星和 3 颗彗星，按 F12 可渲染五列三行的静态模型总览。
 
 ## 查看动画
 
@@ -28,25 +28,36 @@
 
 [卫星](../../src/scene/satellites.js)从[参数表](../../src/core/data.js)读取相位、距离和角速度。月球以轨道法向和地月连线确定局部姿态，同一条本地经线始终指向地球，参照 [NASA 月球说明](https://science.nasa.gov/moon/facts/)。全景将原开场的高度偏移换算为倾角，地球近景平滑收紧地月距离与月球显示半径。单看月球时恢复其独立取景。卫星经过镜头前方时限制投影尺寸。
 
-[卫星示意贴图](../../src/scene/satellite-maps.js)在本地按固定种子生成八张 256 × 128 纹理，复用月球和小行星网格。火卫一、火卫二使用不规则岩石，木卫二有冰裂纹，木卫四有密集撞击坑。其他特征参考 NASA 的[木卫一火山](https://science.nasa.gov/jupiter/jupiter-moons/io/)、[木卫三沟槽](https://science.nasa.gov/jupiter/jupiter-moons/ganymede/facts/)、[泰坦大气](https://science.nasa.gov/saturn/moons/titan/facts/)和[海卫一冰盖](https://science.nasa.gov/neptune/moons/triton/)。这些纹理只表现外观差异，地貌分布不对应实测地图。无需重建 Blender 模型或修改已有分发包。
+[卫星图集](../../src/scene/satellite-maps.js)来自卫星与彗星源工程。十颗近球形卫星始终共用一次实例化绘制，每帧只提交可见成员，单独保留受光、食影和淡入淡出。远处使用 12 × 8 分段的网格，贴近卫星群或进入行星近景时改用 32 × 20 分段的网格。两种精度共用着色器，避免在镜头刚开始移动时切换绘制方式。火卫一、火卫二保留各自的不规则外形。月球仍使用主工程的独立模型和材质。
 
 [遮光计算](../../src/core/eclipses.js)在视图空间共用受光方向。先排除远离光路的遮挡体，再按每个受光点到光线的距离计算半影，地球云层和地表共用同一组遮挡体。卫星位于背光方向时反向计算行星遮光。土星环影在模型局部空间以 Y 为极轴，保留 XZ 平面内的方位，平滑限制掠射角并在换侧时淡出。环带区间应与导出脚本、冰粒和拾取逻辑一致。
 
 [彗星](../../src/scene/comets.js)共用一套双带网格。蓝色离子尾沿背日方向，暖色尘埃尾沿运动反方向偏弯，参考 [NASA 彗星说明](https://science.nasa.gov/solar-system/comets/facts/)。日距从 18 增至 155 个场景单位时，两条尾巴连续变淡。所有天象和背景星尘均在本地绘制，资料链接不参与网页加载。
 
+### 卫星与彗星工程
+
+- 每个天体对应一个同名集合和同名网格。相机、灯光与英文标注直接放在场景根层，供 F12 总览使用。源工程保存了 15 张底色和 14 张法线贴图，均为 2048 × 1024，已打包。土卫六以橙色雾霾表现可见光外观，保留一张底色贴图。
+- [terrain.py](../../modeling/solar-system/scripts/terrain.py) 按天体分别生成撞击坑、火山、冰脊、沟槽和断层等特征。网格在两极合并顶点，经线处共享几何并分开 UV。火卫一、火卫二、土卫一和彗核使用 160 × 96 分段，其余使用 128 × 72。大尺度起伏写入顶点，局部细节来自法线贴图。67P 的两瓣大小和朝向不同，细颈与两瓣是连续网格。
+- 全景图集为 1024 × 512，分成 4 × 4 格，15 个天体各占一格。格内图像为 248 × 120，左右包裹、上下延拓各 4 像素。排列顺序保存在低精度网格的 `tiles` 属性中。两颗火卫与三颗彗核在导出时用比例 0.009 的减面修改器派生轮廓。
+- [网页近景](../../src/scene/portraits.js)只挂载当前目标。沿用全景轨道位置，单独展示材质和旋转。底色与法线启用线性采样、渐远多级纹理和 2 倍各向异性过滤。小尺度细节跟随物体旋转，土卫二等天体的喷流起点固定在模型上，用向外展开、逐渐淡出的透明几何条带绘制。彗星近景用一张随镜头定向的平面绘制彗发和双尾。正常过渡中，有喷流的目标每帧最多增加 0.2 的高清混合比例。喷流在超过 0.2 时开始淡入，彗发和双尾在超过 0.4 后开始淡入，让这三组材质分帧首次绘制。拉近彗核时双尾淡出并停止绘制。直接进入近景或启用减少动态效果时，高清资源就绪后显示完整效果。
+- 全景彗尾的包围球覆盖背日方向的整条尾迹与最大半宽。完全离开视野或活跃度为零时跳过绘制，彗核在屏外时仍可出现伸入画面的尾部。相机切换期间只将天体近景加入共用的三个模型缓存。取消读取时释放已经解码的贴图和网格。
+
 ## 编辑和导出
 
-- 10 个近景集合按英文名命名。地球包含地表和独立云层，土星包含独立的分带环，太阳包含一组日珥网格。水星、月球和火星有示意性起伏，陨坑与山岳不属于实测高程。
+- 主工程的 10 个近景集合按英文名命名。地球包含地表和独立云层，土星包含独立的分带环，太阳包含一组日珥网格。水星、月球和火星有示意性起伏，陨坑与山岳不属于实测高程。
 - `overview` 集合默认隐藏，包含低精度天体、土星环和三种不规则岩石。编辑近景后如需同步全景，请一并修改对应的 `_low` 网格。
-- [导出脚本](../../modeling/solar-system/scripts/export_web.py)在内存中从 `earth_low` 复制半径为 1.009 的云层，把云图和地球夜景贴图缩至 256 × 128 并转为 JPEG，同时在内存中把高/低精度云层材质的贴图改连至 `Base Color`（[材质着色器](../../src/core/textures.js)读取 `.r` 通道）以 JPEG 嵌入，并从静态日珥网格按 0.22 的减面比例生成全景日珥。这些派生层和临时改动无需写回 `.blend`。当前全景 `overview.glb` 为 505,192 字节（`overview.glb.js` 673,629 字节），仍只需加载一个全景包；地球近景 `earth.glb` 由 4,695,040 字节降至 3,138,544 字节（`earth.glb.js` 降至 4,184,762 字节）。
+- [导出脚本](../../modeling/solar-system/scripts/export_web.py)在内存中从 `earth_low` 复制半径为 1.009 的云层，把云图和地球夜景贴图缩至 256 × 128 并转为 JPEG，同时在内存中把高/低精度云层材质的贴图改连至 `Base Color`（[材质着色器](../../src/core/textures.js)读取 `.r` 通道）以 JPEG 嵌入，并从静态日珥网格按 0.22 的减面比例生成全景日珥。这些派生层和临时改动无需写回 `.blend`。全景 `overview.glb` 包含新增的卫星图集和五个低精度网格，共 689,260 字节。脚本包 `overview.glb.js` 为 919,053 字节，页面启动只读这一个模型包。地球近景 `earth.glb.js` 保持 4,184,762 字节。
 - 请保留集合名、对象名和材质贴图槽。网页使用物体局部坐标，以行星赤道半径为 1。场景中位置、旋转和缩放用于排版，导出不会携带这三项。需要修改形状时请进编辑模式调整网格。
 - 从 monday 根目录执行下列命令。导出脚本读取已保存的工程，原生 GLB 写入 `modeling/solar-system/exports/`，同时更新 `assets/solar/` 下的本地网页资源。仅导出 GLB 时去掉最后的 `--` 和目录参数即可。
 
 ```sh
 MODEL=modeling/solar-system
 BLENDER=/Applications/Blender.app/Contents/MacOS/Blender
+"$BLENDER" -b --factory-startup --disable-autoexec --python-exit-code 1 "$MODEL/SmallWorlds.blend" -P "$MODEL/scripts/export_web.py" -- "$PWD/assets/solar"
 "$BLENDER" -b --factory-startup --disable-autoexec --python-exit-code 1 "$MODEL/SolarSystem.blend" -P "$MODEL/scripts/export_web.py" -- "$PWD/assets/solar"
 ```
+
+第一个命令生成 15 个独立的近景包。第二个命令生成原有 10 个近景包和一个全景包，会在后台读取同目录的 `SmallWorlds.blend`。若只修改了卫星和彗星，在第二条命令末尾加 `--overview-only` 即可保留原有 10 包。它在内存中派生全景图集和低精度网格，无需覆盖主工程。
 
 导出后打开[星图](../../solar-system.html)，双击天体，在左侧图鉴和右侧资料同时展开时检查取景。核对[地球大气边缘](../design/reference/earth.png)、[土星完整环系](../design/reference/saturn.png)和[太阳日冕与日珥](../design/reference/sun.png)。地月切换后确认模型和两侧资料对应同一天体。网页动效验证见[验收说明](../testing/verification.md)。
 
@@ -58,8 +69,15 @@ BLENDER=/Applications/Blender.app/Contents/MacOS/Blender
 "$BLENDER" -b --factory-startup --disable-autoexec --python-exit-code 1 -P "$MODEL/scripts/build.py"
 ```
 
+[small_worlds.py](../../modeling/solar-system/scripts/small_worlds.py) 只在新的后台进程和未占用的目标路径工作，不覆盖已有模型。需要研究生成参数时可以在本工程忽略的导出目录中另存试验文件。人工修改以已保存的工程为准。
+
+```sh
+mkdir -p "$MODEL/exports"
+"$BLENDER" -b --factory-startup --disable-autoexec --python-exit-code 1 -P "$MODEL/scripts/small_worlds.py" -- "$PWD/$MODEL/exports/SmallWorlds-study.blend"
+```
+
 monday 统一跟踪 Blender 工程、脚本、原始贴图和网页资源。缓存、自动备份与可重新生成的 GLB 目录已忽略。建模仓库迁入前的提交为 `b60a4b7`。路径由脚本自身的位置推导，整体移动仓库后仍可使用。
 
 ## 署名
 
-天体、星空、云层与土星环等贴图由 [Solar System Scope / INOVE](https://www.solarsystemscope.com/textures/) 提供，依据 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 使用。原始 2K 文件位于 `textures/`。模型使用了缩放、UV 映射、透明度与材质通道转换，并调整了展示色彩。用于科普可视化，颜色、表面起伏、尺寸和排布均经过艺术处理。
+主工程的天体、星空、云层与土星环等贴图由 [Solar System Scope / INOVE](https://www.solarsystemscope.com/textures/) 提供，依据 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 使用。原始 2K 文件位于 `textures/`。模型使用了缩放、UV 映射、透明度与材质通道转换，并调整了展示色彩。用于科普可视化，颜色、表面起伏、尺寸和排布均经过艺术处理。卫星与彗星工程的新纹理由本项目生成。天体特征的资料依据见[目录与来源](../content/catalogue.md)。

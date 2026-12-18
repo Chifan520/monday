@@ -32,7 +32,7 @@ async function measure(file,key,version,run) {
     await page.waitForFunction(()=>ready && !fly);
     const sample=await page.evaluate(async ({key,wheel})=>{
       const frame=()=>new Promise(requestAnimationFrame);
-      const body=bodies.find(b=>planetKey(b)===key);
+      const body=typeof targetByKey==='undefined' ? bodies.find(b=>planetKey(b)===key) : targetByKey.get(key);
       if (!body || paused || zoomedPlanet || detailModels.size) throw Error('Expected a cold, playing map');
       await document.fonts.ready;
       await frame();

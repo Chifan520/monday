@@ -1,11 +1,12 @@
 // ── Mercury ──────────────────────────────────────────────────────────────────
 (window.PLANET_DEFS || (window.PLANET_DEFS = {}))['mercury'] = {
   features: [
-    { key:'cal_basin', title:'卡洛里斯盆地 Caloris',    desc:'太阳系最大撞击盆地之一，直径约1,550km。形成于约39亿年前的晚期重轰炸期。盆地周边有高达2km的环形山脉，对跖点存在因地震波汇聚形成的怪异地形。' },
-    { key:'density',   title:'陨击密度 Crater Density', desc:'水星表面陨击坑密度与月球高地相当，年轻撞击坑周围有明亮的辐射纹。陨击密度高表明表面极为古老（>40亿年），无板块构造和大气侵蚀来抹除陨击记录。' },
-    { key:'scarp',     title:'叶片状悬崖 Scarps',       desc:'水星表面独特的巨大悬崖，高度可达1km、长数百公里。由核心冷却收缩导致地壳压缩形成，证明水星半径已缩小约7km。是水星最具辨识性的构造特征之一。' },
+    { key:'cal_basin', title:'卡洛里斯盆地', en:'Caloris Basin', desc:'先看宽阔的近圆形平原，再找周围断续的山环。一次巨大的撞击留下了这片盆地，后来涌出的熔岩铺平了部分坑底。' },
+    { key:'density', title:'重叠的撞击坑', en:'Overlapping Craters', desc:'两个坑重叠时，切断旧坑边缘的那个通常更年轻。比较高低起伏的坑地与平坦区域，能看出水星地表并非同时形成。' },
+    { key:'scarp', title:'弧形陡崖', en:'Lobate Scarps', desc:'弯曲的崖壁能延伸很远，有时横穿撞击坑。水星内部慢慢冷却收缩，一块地壳被挤到另一块上方，留下长长的台阶。' },
   ],
   drawIllo(key, ctx, w) {
+    const random=illustrationRandom(key);
     function crater(cx, cy, r, col) {
       ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2);
       ctx.fillStyle=col; ctx.fill();
@@ -15,7 +16,7 @@
     ({
       cal_basin() {
         ctx.fillStyle='#444'; ctx.fillRect(0,0,w,w);
-        for(let i=0;i<15;i++) crater(4+Math.random()*40,4+Math.random()*40,2+Math.random()*3,'rgba(30,25,20,0.7)');
+        for(let i=0;i<15;i++) crater(4+random()*40,4+random()*40,2+random()*3,'rgba(30,25,20,0.7)');
         ctx.beginPath(); ctx.arc(20,28,12,0,Math.PI*2);
         ctx.strokeStyle='rgba(60,50,40,0.8)'; ctx.lineWidth=0.8; ctx.stroke();
         ctx.beginPath(); ctx.arc(20,28,10,0,Math.PI*2); ctx.stroke();
@@ -23,7 +24,7 @@
       },
       density() {
         ctx.fillStyle='#777'; ctx.fillRect(0,0,w,w);
-        for(let i=0;i<44;i++) crater(Math.random()*w,Math.random()*w,1+Math.random()*4,'rgba(24,21,18,.57)');
+        for(let i=0;i<44;i++) crater(random()*w,random()*w,1+random()*4,'rgba(24,21,18,.57)');
       },
       scarp() {
         ctx.fillStyle='#555'; ctx.fillRect(0,0,w,w);

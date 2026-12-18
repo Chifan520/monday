@@ -1,9 +1,9 @@
 // ── Neptune ───────────────────────────────────────────────────────────────────
 (window.PLANET_DEFS || (window.PLANET_DEFS = {}))['neptune'] = {
   features: [
-    { key:'dark_spot',  title:'大暗斑 Great Dark Spot',        desc:'海王星南半球的巨大反气旋风暴，大小与地球相当。1989年旅行者2号首次观测到，1994年哈勃望远镜发现已消失，但北半球出现新暗斑。暗斑生命周期比木星大红斑短得多，仅数年。' },
-    { key:'supersonic', title:'超音速风暴 Supersonic Winds',   desc:'海王星拥有太阳系最高风速，可达2,100km/h（约580m/s，远超地球音速340m/s）。大风速与行星内部热流和环境低温（-218°C）有关，低温降低大气黏性，使气体高速流动成为可能。' },
-    { key:'triton',     title:'海卫一特里同 Triton',            desc:'太阳系最大的逆行卫星，绕海王星逆向运行，表明它很可能是被捕获的柯伊伯带天体。表面温度仅-235°C。有活跃的冰火山喷发氮气间歇泉，高度可达8km。表面地质年轻，陨击坑稀少。' },
+    { key:'dark_spot', title:'暗色风暴', en:'Dark Spots', desc:'深色椭圆附近常伴有亮云。旅行者 2 号在 1989 年拍到的大暗斑，几年后已看不到。海王星还会在别处产生新的暗斑。' },
+    { key:'supersonic', title:'疾风与高云', en:'Winds and Clouds', desc:'高处的甲烷冰云能在更深的云层上投下阴影。追踪亮云的位置变化，可以估算出风速，有的区域每小时可超过两千千米。' },
+    { key:'triton', title:'逆行的海卫一', en:'Triton', desc:'比较海卫一的绕行方向与海王星的自转方向。两者相反。行星的潮汐作用正在让它慢慢靠近海王星，这一过程需要很长时间。' },
   ],
   drawIllo(key, ctx, w) {
     function spot(cx, cy, rx, ry, col, alpha) {

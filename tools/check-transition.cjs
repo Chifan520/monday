@@ -22,12 +22,31 @@ async function run(browser) {
   });
   assert.deepEqual(start,[98.125,.375,0,45,2240,1400]);
 
-  for(const key of ['sun','earth','jupiter','sun']) {
+  for(const key of ['sun','earth','jupiter','saturn','sun']) {
     const runs=await page.evaluate(async key=>{
       const p=bodies.find(b=>planetKey(b)===key);
       const frame=()=>new Promise(requestAnimationFrame);
       const home=camDist, phase=p.axis.rotation.y;
       const near=closeDistance(p);
+      // Switching to individual moon draws mid-flight used to stall the
+      // second frame. Check the draw structure without a device-specific timer.
+      const moons=satellites.filter(m=>!m.lunar && m.mesh.geometry===MOON_DATA.low.userData.body.geometry);
+      const batches=scene.children.filter(m=>m.isInstancedMesh && m.geometry.hasAttribute('tile'));
+      if (moons.length!==10 || batches.length!==1) throw Error('Expected one batch of ten round moons');
+      const [batch]=batches;
+      function checkMoons() {
+        const tile=batch.geometry.getAttribute('tile');
+        let visible=0;
+        for (const {mesh} of moons) {
+          if (mesh.parent) throw Error('Moon attached separately during '+key+' flight');
+          if (!mesh.visible) continue;
+          const {visibility}=mesh.material.uniforms;
+          if (Math.abs(tile.getW(visible++)-visibility.value)>1e-6)
+            throw Error('Incorrect per-moon fade during '+key+' flight');
+        }
+        if (batch.visible!==(visible>0) || (visible && batch.count!==visible))
+          throw Error('Incorrect visible moon count during '+key+' flight');
+      }
       const results=[];
       for (const entering of [true,false]) {
         for(let i=0;i<4;i++) await frame();
@@ -44,6 +63,7 @@ async function run(browser) {
         else {zoomOut();closePanel();}
         do {
           const now=await frame();
+          checkMoons();
           frames.push(snapshot(now-last));
           last=now;
           if(frames.length>500) throw Error('Flight did not settle');
@@ -150,6 +170,32 @@ async function run(browser) {
   });
   assert.deepEqual(linked.end,start);
   assert.ok(linked.maxOffset<.01,'lost target during Earth/Moon switch '+linked.maxOffset);
+  const comet=await page.evaluate(async()=>{
+    const p=targetByKey.get('halley');
+    const frame=()=>new Promise(requestAnimationFrame);
+    const layers=[];
+    let remaining=500;
+    zoomToPlanet(p);
+    do {
+      if (!remaining--) throw Error('Comet did not settle');
+      await frame();
+      if (p.model===p.low) continue;
+      const {plumes,tails}=p.model.userData;
+      layers.push([plumes.visible,tails.visible,plumes.material.uniforms.detail.value,
+        tails.material.uniforms.amount.value]);
+    } while (fly || modelRequests.size || p.model.userData.detail.value<1);
+    zoomOut();
+    closePanel();
+    while (fly) await frame();
+    return {layers,detached:!p.mesh.parent};
+  });
+  const plume=comet.layers.findIndex(([visible])=>visible);
+  const tail=comet.layers.findIndex(([,visible])=>visible);
+  assert.ok(plume>0 && tail>plume && comet.detached,'Expected separate first draws for the nucleus, jets and tails');
+  assert.deepEqual(comet.layers.at(-1),[true,true,1,1]);
+  for(let i=1;i<comet.layers.length;i++) for (const j of [2,3])
+    assert.ok(comet.layers[i][j]>=comet.layers[i-1][j],'Comet effect faded in reverse');
+  console.log('PASS: instanced moon fades and separate comet layer draws at HD frames',1,plume+1,tail+1);
   assert.deepEqual(errors,[]);
   console.log('PASS: fixed endpoints, smooth material and lighting changes, preserved phase, interrupted return, offline.');
 }

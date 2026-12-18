@@ -1,51 +1,19 @@
-// The Moon is both an orbiting satellite and one of the ten navigable bodies.
-// The other satellites reuse the light globe/rock meshes and carry their own maps.
-function satelliteMaterial(map,eclipse,haze) {
-  return new THREE.ShaderMaterial({
-    defines:{BLOCKERS:1},
-    uniforms:{...eclipse,albedo:{value:map},haze:{value:haze},visibility:{value:1}},
-    vertexShader:`
-      varying vec2 vUv;
-      varying vec3 vN, vOffset;
-      void main() {
-        vUv=uv;
-        vN=normalMatrix*normal;
-        vOffset=mat3(modelViewMatrix)*position/length(modelViewMatrix[0].xyz);
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-      }`,
-    fragmentShader:`
-      ${Eclipses.fragment}
-      uniform sampler2D albedo;
-      uniform float visibility,haze;
-      uniform vec3 illumination;
-      varying vec2 vUv;
-      varying vec3 vN,vOffset;
-      void main() {
-        vec3 normal=normalize(vN);
-        float mu=dot(normal,illumination);
-        float day=smoothstep(-.085,.15,mu);
-        float light=day*(.14+.82*sqrt(max(0.,mu)))*transmission(vOffset,illumination);
-        vec3 lit=texture2D(albedo,vUv).rgb*(.086+light)+vec3(.01,.015,.025)*(1.-day);
-        lit+=vec3(.84,.56,.21)*haze*pow(1.-abs(normal.z),2.)*(.1+light);
-        gl_FragColor=vec4(lit,1.)*visibility;
-      }`
-  });
-}
-
+// Each satellite keeps the same map anchor and orbital phase while it is
+// inspected. The twelve lightweight map meshes never receive an HD texture.
 function buildSatellites(parts) {
+  SatelliteMaps.init(parts);
   const moon=addBody(MOON_DATA,parts);
-  moon.parentPlanet=planetMeshes.find(p=>p.en==='Earth');
-  moonEntries.push(moon);
   for (const parent of planetMeshes) {
+    parent.moons=[];
     (SATELLITE_ORBITS[parent.en] || []).forEach((data,index)=>{
       const lunar=data.key==='moon';
       const eclipse=lunar ? moon.low.userData.eclipse : Eclipses.create(1);
       let mesh=moon.mesh;
       if (!lunar) {
-        const geo=parent.en==='Mars' ? parts['rock'+index].geometry : parts.moon_low.geometry;
-        const mat=satelliteMaterial(satelliteTexture(data.key),eclipse,data.key==='titan' ? .48 : 0);
+        const geo=parts[data.key+'_low']?.geometry || parts.moon_low.geometry;
+        const mat=SatelliteMaps.material(data.key,eclipse);
         mesh=new THREE.Mesh(geo,mat);
-        scene.add(mesh);
+        if (geo!==parts.moon_low.geometry) scene.add(mesh);
       }
       const tilt=parent.en==='Neptune' ? .38 : THREE.MathUtils.degToRad(parent.tilt);
       // The authored lunar position was (d cos A, rise sin A, d sin A).
@@ -54,9 +22,16 @@ function buildSatellites(parts) {
       const ci=Math.cos(inclination),si=Math.sin(inclination);
       const start=Math.atan2(Math.sin(data.angle)/ci,Math.cos(data.angle));
       const dist=Math.hypot(data.dist,(data.rise || 0)*Math.sin(data.angle));
-      satellites.push({...data,index,parent,mesh,eclipse,lunar,tilt,ci,si,dist,start,angle:start});
+      const target=lunar ? moon : SmallWorlds.register(
+        data.key,{...MOON_ARCHIVES[data.key],kind:'moon',r:data.r},mesh);
+      target.parentPlanet=parent;
+      parent.moons.push(target);
+      const satellite={...data,index,parent,target,mesh,eclipse,lunar,tilt,ci,si,dist,start,angle:start};
+      satellites.push(satellite);
+      target.satellite=satellite;
     });
   }
+  SatelliteMaps.build(parts.moon_low.geometry);
 }
 
 const moonBasis=new THREE.Matrix4();
@@ -80,11 +55,15 @@ function placeSatellite(m,amount) {
   const axis=m.lunar ? MOON_DATA.axis : m.mesh;
   axis.quaternion.setFromRotationMatrix(moonBasis);
   offset.multiplyScalar(distance).add(m.parent.mesh.position);
+  if (!m.lunar) m.target.mesh.position.copy(offset);
 }
 
 function advanceSatellites(step) {
   for (const m of satellites) {
     m.angle=(m.angle-step*m.speed)%TAU;
+    // Keep every phase running, but skip invisible transforms when isolated.
+    // The return flight restores all anchors before the map becomes visible.
+    if (!system.visible && !departing && m.parent!==zoomedPlanet && m.target!==zoomedPlanet) continue;
     // Earth uses the framing amount computed by updateCamera later in the frame.
     if (!m.lunar || (m.parent!==zoomedPlanet && m.parent!==departing)) placeSatellite(m,0);
   }
@@ -93,10 +72,11 @@ function advanceSatellites(step) {
 function showSatellites() {
   for (const m of satellites) {
     const owned=m.parent===zoomedPlanet || m.parent===departing;
-    const selected=m.lunar && (zoomedPlanet===MOON_DATA || departing===MOON_DATA);
+    const selected=m.target===zoomedPlanet || m.target===departing;
     const amount=owned ? portrait : 0;
     if (m.lunar && owned) placeSatellite(m,amount);
-    m.mesh.visible=system.visible || owned || selected;
+    m.mesh.visible=(selected && m.lunar) || owned || (system.visible && (!selected || portrait<isolateAt));
+    if (!m.mesh.visible && !selected) continue;
     // Limit the apparent size of a foreground transit, especially when the
     // observer zooms inside the outer satellites' orbits.
     let radius=m.lunar ? THREE.MathUtils.lerp(m.r,.12,amount) : m.r;
@@ -111,4 +91,5 @@ function showSatellites() {
     uniforms.visibility.value=(owned || selected) ? 1 : systemOpacity.value;
   }
   Eclipses.update();
+  SatelliteMaps.update();
 }

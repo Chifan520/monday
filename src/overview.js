@@ -7,7 +7,10 @@ const lctx = labelCanvas.getContext('2d');
 const panel = document.getElementById('panel');
 const panelBody = document.getElementById('panel-body');
 const notice = document.getElementById('notice');
-const planetMeshes = [], moonEntries = [], bodies = [], satellites = [];
+// Only the ten original bodies own independent overview layers. All selectable
+// objects, including lightweight satellites and comets, share this index.
+const planetMeshes=[], bodies=[], satellites=[];
+const targetByKey=new Map();
 const system = new THREE.Group();
 const systemOpacity = {value:1};
 scene.add(system);
@@ -79,6 +82,7 @@ function addBody(p,parts) {
   p.mesh.add(p.axis);
   scene.add(p.mesh);
   bodies.push(p);
+  targetByKey.set(key,p);
   if (p===SUN_DATA) {
     glow.scale.setScalar(p.r*10);
     p.mesh.add(glow);
@@ -110,6 +114,12 @@ function animate(now,dt) {
     Orbits.place(p.path,p.mean,p.mesh.position);
   }
   advanceSatellites(step);
+  const subject=zoomedPlanet || departing;
+  if (step) {
+    for (const c of COMETS) {
+      if (system.visible || subject===c.target) updateComet(c,step*60);
+    }
+  }
   updateCamera(dt);
   updateResolution(dt);
   const nearSun=(zoomedPlanet || departing)===SUN_DATA;
@@ -124,7 +134,7 @@ function animate(now,dt) {
   showSatellites();
   SolarMaterials.time.value=elapsed;
   updateSun();
-  if (system.visible && step>0) COMETS.forEach(c=>updateComet(c,step*60));
+  SmallWorlds.update(zoomedPlanet || departing,step);
   Instruments.update(now);
   renderer.render(scene,camera);
 }
@@ -156,13 +166,13 @@ async function init() {
   buildOrbits();
   buildBelt(parts);
   buildSatellites(parts);
-  buildComets();
+  buildComets(parts);
   bindNavigation();
   bindInput();
   Instruments.bind();
   setNotice('');
   displayPlayback();
-  const first=bodies.find(p=>planetKey(p)===location.hash.slice(1));
+  const first=targetByKey.get(location.hash.slice(1));
   if (first) zoomToPlanet(first,true);
   else {
     selectNav(null);

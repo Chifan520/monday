@@ -105,8 +105,13 @@ function checkMotion() {
   moon.angle=moon.start;
   placeSatellite(moon,0);
   const textures=satellites.filter(m=>!m.lunar).map(m=>{
-    const image=m.mesh.material.uniforms.albedo.value.image;
-    const pixels=image.getContext('2d').getImageData(0,0,image.width,image.height).data;
+    const {albedo,tile}=m.mesh.material.uniforms;
+    const image=albedo.value.image, {x,y}=tile.value;
+    const cell=document.createElement('canvas');
+    cell.width=248; cell.height=120;
+    const ctx=cell.getContext('2d');
+    ctx.drawImage(image,x*256+4,y*128+4,248,120,0,0,248,120);
+    const pixels=ctx.getImageData(0,0,248,120).data;
     const levels=new Set();
     let hash=0;
     for (let i=0;i<pixels.length;i+=4) {
@@ -123,7 +128,8 @@ function checkMotion() {
       c.phase=Math.PI*i/64;
       updateComet(c,0);
       const activity=u.activity.value;
-      if (activity>last+1e-8 || u.antiSun.value.dot(c.head.position.clone().normalize())<.999999 ||
+      if (c.tail.visible!==(activity>0) || c.tail.position.distanceToSquared(c.head.position)>1e-10 ||
+          c.tail.scale.x<u.tailLen.value+1.39 || activity>last+1e-8 || u.antiSun.value.dot(c.head.position.clone().normalize())<.999999 ||
           Math.abs(u.lag.value.dot(u.antiSun.value))>1e-6 ||
           u.headPos.value.distanceTo(c.head.position)>1e-8) throw Error('Comet direction or activity');
       last=activity;
@@ -188,8 +194,12 @@ function shadowPixels(reverse) {
   }
   const radius=b.w,a=pixels();
   b.w=0;
+  // Instanced moons read a snapshot of each blocker, not a live uniform.
+  // Resubmit the attributes on both changes without recomputing shadows.
+  SatelliteMaps.update();
   const lit=pixels();
   b.w=radius;
+  SatelliteMaps.update();
   renderer.render(scene,camera);
   let darker=0,brighter=0;
   for(let i=0;i<a.length;i+=4) {
@@ -324,9 +334,10 @@ async function run(browser) {
   const {minDot,textures,tails}=await page.evaluate(checkMotion);
   assert.ok(minDot>1-1e-10);
   assert.ok(tails.length===3 && tails.every(([near,far])=>near>.6 && far===0));
-  assert.equal(new Set(textures.map(t=>t.hash)).size,8);
+  assert.equal(textures.length,12);
+  assert.equal(new Set(textures.map(t=>t.hash)).size,12);
   assert.ok(textures.every(t=>t.levels>20),JSON.stringify(textures));
-  console.log('PASS: locked lunar meridian at 384 poses, eight unique textures and three anti-solar tails.');
+  console.log('PASS: locked lunar meridian at 384 poses, twelve unique textures and three anti-solar tails.');
   await page.setViewportSize({width:1280,height:720});
   await page.waitForFunction(()=>viewport.x===1280);
   await settled(page);

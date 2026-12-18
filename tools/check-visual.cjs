@@ -17,7 +17,10 @@ const cases = [
   ['saturn',1440,900,'#saturn'],
   ['desktop-wide',1920,1080,''],
   ['archive',1440,900,''],
-  ['belt',1920,1080,'']
+  ['belt',1920,1080,''],
+  ['enceladus',1440,900,'#enceladus'],
+  ['67p',1440,900,'#67p'],
+  ['67p-nucleus',1440,900,'#67p']
 ];
 
 async function compare(page, name, actual) {
@@ -73,7 +76,12 @@ async function check(browser,[name,width,height,hash]) {
       await document.fonts.ready;
       await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
     });
-    if (name==='belt') {
+    if (name==='67p-nucleus') {
+      await page.evaluate(()=>{
+        camDist=targetDist=minCloseDistance(zoomedPlanet);
+        requestScene();
+      });
+    } else if (name==='belt') {
       // An almost edge-on map puts the nearer arc between the Sun and the camera.
       await page.evaluate(()=>{
         camDist=targetDist=45.5;
@@ -90,7 +98,7 @@ async function check(browser,[name,width,height,hash]) {
       else await page.mouse.dblclick(x,y);
     }
     await page.mouse.move(1,1);
-    const near=name==='sun' || name==='earth' || name==='saturn';
+    const near=!!hash || name==='earth';
     const details=near || name==='archive' || name==='belt';
     await page.waitForFunction(({near,details})=>!fly && !modelRequests.size && notice.hidden &&
       !!zoomedPlanet===near && panel.classList.contains('open')===details &&
@@ -98,7 +106,7 @@ async function check(browser,[name,width,height,hash]) {
     await page.evaluate(async()=>{
       await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
     });
-    const issues=await page.evaluate(({near,details,name})=>{
+    const issues=await page.evaluate(({near,details,name,key})=>{
       const problems=[];
       const box=s=>document.querySelector(s).getBoundingClientRect();
       const style=s=>getComputedStyle(document.querySelector(s));
@@ -124,16 +132,26 @@ async function check(browser,[name,width,height,hash]) {
         if (details && panelBody.querySelector('.p-en').textContent!==expected) problems.push('全景资料目标不符');
       } else {
         const {x,y,size}=framing();
-        if (planetKey(zoomedPlanet)!==name) problems.push('观测目标');
+        if (planetKey(zoomedPlanet)!==key) problems.push('观测目标');
         if (left.left!==16 || left.top!==right.top || left.width!==260 || left.bottom>innerHeight-16 ||
-            fpBody.clientHeight!==fpBody.scrollHeight || fpBody.children.length!==PLANET_DEFS[name].features.length ||
-            box('.fp-feature-canvas').width!==48) problems.push('左侧图鉴尺寸或完整性');
+            fpBody.clientHeight!==fpBody.scrollHeight || fpBody.children.length!==PLANET_DEFS[key].features.length ||
+            box('.fp-feature-canvas').width!==56) problems.push('左侧图鉴尺寸或完整性');
         if (x-size/2<=left.right || x+size/2>=right.left || y-size/2<0 || y+size/2>innerHeight)
           problems.push('面板遮挡近景');
-        if (Math.abs(x-innerWidth/2)>1 || Math.abs(y-innerHeight/2)>1) problems.push('近景未居中');
+        const centre=zoomedPlanet.mesh.position.clone().project(camera);
+        const px=(1+centre.x)*innerWidth/2,py=(1-centre.y)*innerHeight/2;
+        const dx=name==='67p' ? -.216 : 0;
+        const dy=name==='67p' ? .123 : name==='enceladus' ? -.062 : 0;
+        if (Math.abs(px-x-size*dx)>1 || Math.abs(py-y-size*dy)>1) problems.push('近景取景位置');
+        if (key==='67p') {
+          const full=name==='67p';
+          const distance=full?closeDistance(zoomedPlanet):minCloseDistance(zoomedPlanet);
+          if (zoomedPlanet.model.userData.tails.visible!==full || camDist!==distance)
+            problems.push('彗尾与彗核镜距');
+        }
       }
       return problems;
-    },{near,details,name});
+    },{near,details,name,key:hash.slice(1)||name});
     assert.deepEqual(issues,[],name+' '+issues.join('、'));
     const image=await page.screenshot({path:path.join(output,name+'.png'),animations:'disabled'});
     assert.deepEqual(errors,[]);

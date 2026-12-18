@@ -1,15 +1,16 @@
 // ── Sun ───────────────────────────────────────────────────────────────────────
 (window.PLANET_DEFS || (window.PLANET_DEFS = {}))['sun'] = {
   features: [
-    { key:'sunspot',  title:'太阳黑子 Sunspots',     desc:'光球表面低温区，温度约3,800°C。由强磁场抑制对流形成。黑子数量遵循约11年的活动周期（太阳周），峰值时可达200个以上。单个黑子寿命从数天至数月不等。' },
-    { key:'granules', title:'米粒组织 Granulation',   desc:'光球层的蜂窝状对流胞结构，典型直径约1,000km，寿命仅8-15分钟。热气体从中心上升、冷却后沿边缘下沉，形成明亮的颗粒状纹理，是太阳能量输运的主要方式。' },
-    { key:'corona',   title:'日冕 Corona',            desc:'太阳最外层大气，延伸数百万公里。温度高达100万°C以上（远超光球的5,500°C），加热机制至今尚未完全解明。日全食时肉眼可见白色光晕，由稀薄等离子体发出。' },
-    { key:'prom',     title:'日珥 Prominences',        desc:'从太阳表面喷射至日冕的巨大等离子体弧，高度可达数十万公里。由磁力线支撑悬浮数周，最终或回落到太阳表面，或爆发抛射成为日冕物质抛射（CME）。' },
+    { key:'sunspot', title:'太阳黑子', en:'Sunspots', desc:'日面上颜色较深的斑块往往成群出现。强磁场抑制了热量向上输送，使这里比周围凉一些。若单独看，黑子依然十分明亮。' },
+    { key:'granules', title:'米粒组织', en:'Granulation', desc:'明亮的小块挤在一起，边缘隔着暗线。炽热气体从中心上升，冷却后沿边缘下沉。每一个小格都在不断变化，通常只能维持几分钟。' },
+    { key:'corona', title:'日冕', en:'Corona', desc:'日面外缘向远处延伸的淡光，来自稀薄的外层大气。这里的粒子温度可达上百万摄氏度。日全食时，明亮的光球被挡住，日冕才容易看清。' },
+    { key:'prom', title:'日珥', en:'Prominences', desc:'沿太阳边缘找一找拱起的亮弧。磁场把温度相对较低、密度较大的等离子体托在日面上空，有时会形成横跨数万千米的长拱。' },
   ],
   drawIllo(key, ctx, w) {
+    const random=illustrationRandom(key);
     function spot(cx, cy, rx, ry, col, alpha) {
       ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI*2);
-      ctx.fillStyle = col; ctx.globalAlpha = alpha || 1; ctx.fill(); ctx.globalAlpha = 1;
+      ctx.fillStyle = col; ctx.globalAlpha = alpha; ctx.fill(); ctx.globalAlpha = 1;
     }
     ({
       sunspot() {
@@ -22,7 +23,13 @@
         const g = ctx.createRadialGradient(w/2,w/2,0,w/2,w/2,w/2);
         g.addColorStop(0,'#fff8c0'); g.addColorStop(0.5,'#ffaa00'); g.addColorStop(1,'#441100');
         ctx.fillStyle=g; ctx.fillRect(0,0,w,w);
-        for(let i=0;i<50;i++){ctx.fillStyle=`rgba(255,${200+Math.random()*55},0,${0.3+Math.random()*0.3})`;ctx.fillRect(Math.random()*w,Math.random()*w,3+Math.random()*4,2+Math.random()*2);}
+        for(let row=0;row<12;row++) for(let col=0;col<11;col++) {
+          const x=(col+.5*(row%2)+random()*.42)*4.8;
+          const y=(row+random()*.55)*4.15;
+          const alpha=.9*Math.max(0,1-Math.hypot(x-24,y-24)/31);
+          spot(x,y,2.5,2.2,'#8d380a',alpha);
+          spot(x,y,1.8+random()*.5,1.35+random()*.49,'#ffdb69',alpha);
+        }
       },
       corona() {
         ctx.fillStyle='#000'; ctx.fillRect(0,0,w,w);
@@ -33,9 +40,16 @@
       },
       prom() {
         ctx.fillStyle='#000'; ctx.fillRect(0,0,w,w);
-        ctx.beginPath(); ctx.arc(w/2,28,10,Math.PI,0); ctx.fillStyle='#ff8800'; ctx.fill();
-        ctx.beginPath(); ctx.moveTo(14,28); ctx.quadraticCurveTo(24,4,30,6);
-        ctx.strokeStyle='rgba(255,150,30,0.8)'; ctx.lineWidth=2; ctx.stroke();
+        const light=ctx.createRadialGradient(18,55,16,18,55,41);
+        light.addColorStop(0,'#e56312'); light.addColorStop(.36,'#ffa635');
+        light.addColorStop(.4,'#fd6715'); light.addColorStop(.54,'#76260078'); light.addColorStop(1,'#17060000');
+        ctx.fillStyle=light; ctx.fillRect(0,0,w,w);
+        for(let i=0;i<16;i++) {
+          ctx.beginPath();
+          ctx.moveTo(11+random()*4,26);
+          ctx.bezierCurveTo(13+random()*5,5+random()*10,41+random()*6,3+random()*14,34+random()*3,29);
+          ctx.strokeStyle='rgba(255,151,52,.51)';ctx.lineWidth=.56;ctx.stroke();
+        }
       },
     }[key] || function(){})();
   },
