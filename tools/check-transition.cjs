@@ -128,6 +128,28 @@ async function run(browser) {
     const values=interrupt.colors.map(rgb=>rgb[c]);
     assert.ok(Math.max(...values)-Math.min(...values)<12,'solar colour discontinuity');
   }
+  const linked=await page.evaluate(async()=>{
+    const earth=MOON_DATA.parentPlanet;
+    const frame=()=>new Promise(requestAnimationFrame);
+    zoomToPlanet(earth);
+    while (fly || modelRequests.size || earth.model.userData.detail.value<1) await frame();
+    let maxOffset=0;
+    for (const target of [MOON_DATA,earth]) {
+      document.querySelector('.p-subtitle-link').click();
+      if (zoomedPlanet!==target || inspected!==target) throw Error('wrong link target');
+      do {
+        await frame();
+        const q=target.mesh.position.clone().project(camera);
+        const dx=(q.x+1)*innerWidth/2-framing().x, dy=(1-q.y)*innerHeight/2-framing().y;
+        maxOffset=Math.max(maxOffset,Math.hypot(dx,dy));
+      } while (fly || modelRequests.size || target.model.userData.detail.value<1);
+    }
+    zoomOut();closePanel();
+    while (fly) await frame();
+    return {maxOffset,end:[camDist,rotX,rotY,camera.fov,canvas.width,canvas.height]};
+  });
+  assert.deepEqual(linked.end,start);
+  assert.ok(linked.maxOffset<.01,'lost target during Earth/Moon switch '+linked.maxOffset);
   assert.deepEqual(errors,[]);
   console.log('PASS: fixed endpoints, smooth material and lighting changes, preserved phase, interrupted return, offline.');
 }

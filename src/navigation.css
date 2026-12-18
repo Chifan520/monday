@@ -27,6 +27,11 @@
   position: fixed; z-index: 10; bottom: 58px; left: 50%; transform: translateX(-50%);
   pointer-events: none; color: #9fbad0; font: 12px "Courier New", monospace;
 }
+#notice button {
+  pointer-events: auto; cursor: pointer; margin-left: 10px; padding: 5px 10px;
+  background: #011023; color: #d3edff; font: inherit;
+  border: 1px solid rgba(78,170,172,.45); border-radius: 4px;
+}
 
 /* Keep the original view at rest. Show the extra commands on pointer or keyboard access. */
 footer {

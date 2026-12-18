@@ -49,6 +49,10 @@ async function compare(page, name, actual) {
 async function check(browser,[name,width,height,hash]) {
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,
     reducedMotion:'reduce'});
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',m=>{ if (m.type()==='error') errors.push(m.text()); });
+  page.on('request',r=>{ if (/^https?:/.test(r.url())) errors.push(r.url()); });
   try {
     page.setDefaultTimeout(14000);
     await page.context().setOffline(true);
@@ -122,6 +126,7 @@ async function check(browser,[name,width,height,hash]) {
     },{near,details,name});
     assert.deepEqual(issues,[],name+' '+issues.join('、'));
     const image=await page.screenshot({path:path.join(output,name+'.png'),animations:'disabled'});
+    assert.deepEqual(errors,[]);
     if (!capture) await compare(page,name,image);
   } finally { await page.close(); }
 }

@@ -70,7 +70,7 @@ async function settled(page, key) {
   assert.equal(await page.locator('#bodies [aria-pressed=true]').getAttribute('data-key'),key);
   assert.ok(await page.evaluate(() => detailModels.size <= 3 &&
     bodies.every(p => p===zoomedPlanet || p.model === p.low) &&
-    satellites.filter(m => m.mat && m.parent === zoomedPlanet).every(m => m.mesh.visible)));
+    satellites.filter(m => m.parent === zoomedPlanet).every(m => m.mesh.visible)));
 }
 async function run(browser) {
   const page = await open(browser, {viewport:{width:1440,height:900}});
@@ -163,6 +163,11 @@ async function run(browser) {
   await page.waitForFunction(()=>!zoomedPlanet && !fly);
   await checkPanels(page,'earth',false);
   assert.deepEqual(await archive.boundingBox(),mapBounds,'archive moved returning to map');
+  await page.locator('.p-subtitle-link').click();
+  await checkPanels(page,'moon',false);
+  assert.ok(await page.evaluate(()=>!zoomedPlanet && !location.hash));
+  await page.locator('.p-subtitle-link').click();
+  await checkPanels(page,'earth',false);
   await page.mouse.move(510,350);
   await page.mouse.down();
   await page.mouse.move(568,385,{steps:7});

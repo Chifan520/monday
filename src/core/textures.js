@@ -4,6 +4,9 @@ const SolarMaterials = (() => {
   const vertex = `
     varying vec2 vUv;
     varying vec3 vN, vEye, vLight, vOffset;
+    #ifdef BLOCKERS
+      uniform vec3 illumination;
+    #endif
     #ifdef SATURN
       varying vec3 localSun, localPoint;
     #endif
@@ -21,6 +24,9 @@ const SolarMaterials = (() => {
         vec3 studio = normalize(vec3(-.84,.44,.29));
       #endif
       vLight = mix(sun / max(.001,length(sun)),studio,portrait);
+      #ifdef BLOCKERS
+        vLight=illumination;
+      #endif
       #ifdef SATURN
         localSun=normalize(vLight * mat3(modelViewMatrix));
         localPoint=position;
@@ -29,6 +35,7 @@ const SolarMaterials = (() => {
     }
   `;
   const header = `
+    ${Eclipses.fragment}
     varying vec2 vUv;
     varying vec3 vN, vEye, vLight, vOffset;
     uniform sampler2D albedo, overviewMap;
@@ -74,7 +81,11 @@ const SolarMaterials = (() => {
           tex=dust(tex,vUv);
         #else
           // Slow raking light reveals the changing crater shadows.
-          l=normalize(l+vec3(0.,.10*sin(time*.47),.13*sin(time*.32)));
+          vec3 rake=vec3(0.,.10*sin(time*.47),.13*sin(time*.32));
+          #ifdef MOON
+            rake*=mix(1.65,1.,detail);
+          #endif
+          l=normalize(l+rake);
           tex=(tex-.34)*1.13+.34;
         #endif
       #endif
@@ -88,7 +99,10 @@ const SolarMaterials = (() => {
       float mu = dot(n,l);
       float day = smoothstep(-.085,.15,mu);
       float rim = pow(1.-clamp(dot(v,n),0.,1.),3.);
-      float sun = .087 + day*(.13+.84*sqrt(max(0.,mu)));
+      // At conjunction the large foreground discs still need enough reflected
+      // light for a viewer to follow their markings. Keep portraits unchanged.
+      float fill=(1.-sceneLight)*(1.-smoothstep(-.98,-.70,dot(normalize(vLight),v)));
+      float sun = .087 + .075*fill + day*(.13+.84*sqrt(max(0.,mu)));
       vec3 color = tex * sun * vec3(1.,.989,.976);
       #ifdef SATURN
         // Trace towards the sun through the same four bands as the visible rings.
@@ -96,16 +110,22 @@ const SolarMaterials = (() => {
         // ring shadows across the visible pole or snapping at ring edge-on.
         vec3 ls = normalize(localSun);
         float sy = abs(ls.y);
-        float minSy = mix(.04, .78, portrait);
-        vec3 trace = sy < minSy ? normalize(vec3(ls.xz * (1. - .6 * portrait), sign(ls.y) * minSy)) : ls;
-        float t = -localPoint.y / (abs(trace.y) + 1e-4) * sign(trace.y);
+        // A floor above .7 would send the ray through the empty region
+        // inside the rings at nearly every portrait angle.
+        float minSy = mix(.04, .43, portrait);
+        // Keep the azimuth and hemisphere while bounding the elevation.
+        float height=max(sy,minSy);
+        float horizontal=sqrt(max(0.,1.-height*height)/max(.00001,1.-sy*sy));
+        vec3 trace=vec3(ls.x*horizontal,ls.y<0. ? -height : height,ls.z*horizontal);
+        float t = -localPoint.y / trace.y;
         float r = length(localPoint.xz + t * trace.xz);
         float u = (r - 1.17) / 1.20;
-        float shadow = texture2D(ringMap, vec2(clamp(u, .0, 1.), .5)).a;
+        float ringAlpha = texture2D(ringMap, vec2(clamp(u, .0, 1.), .5)).a;
         float inRing = smoothstep(0., .018, u) * (1. - smoothstep(.965, .983, u));
         float cassini = 1. - smoothstep(.675, .685, u) * (1. - smoothstep(.702, .712, u));
+        float outerGap = 1. - smoothstep(.931,.935,u) * (1. - smoothstep(.939,.943,u));
         float graze = smoothstep(.04, mix(.14, .55, portrait), sy);
-        if (t > 0.) color *= 1. - .52 * shadow * inRing * cassini * graze * day;
+        if (t > 0.) color *= 1. - mix(.52,.38,portrait)*ringAlpha*inRing*cassini*outerGap*graze*day;
       #endif
       color += air * (rim*.43 + .026) * (.13 + day);
       color += vec3(.01,.015,.025)*(1.-day);
@@ -132,6 +152,15 @@ const SolarMaterials = (() => {
           fine+=(air*vec3(.85,.89,.94)+vec3(.32,.22,.07)*rim)*rim*(.07+day*.95);
           color=mix(color,fine,detail);
         }
+      #endif
+      #ifdef BLOCKERS
+        float shadow=transmission(vOffset,normalize(vLight));
+        #ifdef MOON
+          // The eclipsed limb retains relief in soft, copper-coloured light.
+          color*=mix(vec3(1.),vec3(.52,.28,.15),(1.-shadow)*day);
+        #else
+          color*=mix(1.,shadow,day);
+        #endif
       #endif
       float highlights=smoothstep(.4,1.12,dot(color,vec3(.21,.72,.07)));
       color*=mix(.87-.11*highlights,1.,sceneLight);
@@ -160,11 +189,14 @@ const SolarMaterials = (() => {
       float density = surface(uv).r;
       float day = smoothstep(-.12,.5,dot(normalize(vN),normalize(vLight)));
       vec3 cloud = vec3(.94,.97,1.)*(.035+.96*day);
+      cloud*=mix(1.,transmission(vOffset,normalize(vLight)),day);
       // Diffuse light inside isolated storm cells, masked by the cloud texture.
       float cell=sin(uv.x*75.39822+uv.y*28.)*sin(uv.y*54.-uv.x*18.84956);
-      float flash=pow(.5+.5*sin(time*3.6+uv.x*43.98230+uv.y*49.),22.);
+      float phase=time*1.71+uv.x*43.98230+uv.y*49.;
+      float flash=pow(.5+.5*sin(phase),95.)+.52*pow(.5+.5*sin(phase-.64),140.);
       cloud+=vec3(.09,.16,.27)*(1.-day)*(1.-detail);
-      cloud+=vec3(.37,.59,1.)*smoothstep(mix(.28,.78,detail),.995,cell)*flash*(1.-day);
+      float thunder=smoothstep(mix(.28,.71,detail),.995,cell)*smoothstep(.08,.46,density);
+      cloud+=vec3(.55,.75,1.13)*thunder*flash*(1.-day);
       gl_FragColor = vec4(cloud*mix(.91,1.,sceneLight), (.56+.41*day)*density*visibility);
     }`;
   const atmosphere = header + `
@@ -223,6 +255,8 @@ const SolarMaterials = (() => {
     const detail = {value:0};
     const visibility = {value:1};
     const layers = {portrait,detail,visibility,time,sceneLight:key==='sun' ? solarView : portrait};
+    const count=key==='moon' ? 1 : SATELLITE_ORBITS[key[0].toUpperCase()+key.slice(1)]?.length;
+    const eclipse=high ? overview.userData.eclipse : count && Eclipses.create(count);
     const air = {value:new THREE.Color(tint[key] || 0)};
     const gas = ['jupiter','saturn','neptune','uranus','venus'].includes(key);
     const rock = ['mercury','moon','mars'].includes(key);
@@ -232,6 +266,10 @@ const SolarMaterials = (() => {
       const wide=high ? overview.getObjectByName(mesh.name+'_low').material.uniforms : uniforms;
       uniforms.overviewMap={value:wide.albedo.value,shared:true};
       const defines = {};
+      if (eclipse && (mesh===body || fragment===clouds)) {
+        Object.assign(uniforms,eclipse);
+        defines.BLOCKERS=count;
+      }
       if (key==='earth') defines.BLUE_PLANET=1;
       if (mesh===body) {
         defines[key.toUpperCase()]=1;
@@ -256,7 +294,7 @@ const SolarMaterials = (() => {
       group.add(mesh);
     }
     shade(body, key==='sun' ? sun : globe);
-    group.userData = {body, ...layers};
+    group.userData = {body, eclipse, ...layers};
     if (key==='saturn') {
       if (high) meshes.rings.material.map.anisotropy=4;
       shade(meshes['rings'+suffix], rings, {...translucent,side:THREE.DoubleSide});
@@ -331,5 +369,5 @@ const SolarMaterials = (() => {
         }`
     }));
   }
-  return {model,addAtmosphere,corona,time,solarView};
+  return {model,addAtmosphere,corona,time,solarView,noiseMap};
 })();

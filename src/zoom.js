@@ -1,54 +1,12 @@
-// The mesh anchor stays put when swapping LODs, including when switching Earth ↔ Moon.
-let zoomedPlanet = null, departing = null, fly = null;
-let home = null, portrait = 0;
+// Camera, framing and level-of-detail transitions.
+let fly = null, portrait = 0;
+let camDist = startDistance(), targetDist = camDist;
+let rotX = startElevation(), rotY = 0, velX = 0, velY = 0;
+const isolateAt=.32;
 const focus = new THREE.Vector3();
 const destination = new THREE.Vector3();
-const detailModels = new Map();
-const modelRequests = new Map();
-const isolateAt=.32;
-
-async function prepareMaps(model, key) {
-  const maps=new Set();
-  model.traverse(({material})=>{
-    for (const u of Object.values(material?.uniforms || {})) {
-      if (!u.shared && u.value?.isTexture) maps.add(u.value);
-    }
-  });
-  for (const map of maps) {
-    // Spread the uploads and mip generation over successive animation frames.
-    if (zoomedPlanet && planetKey(zoomedPlanet)===key) {
-      await new Promise(requestAnimationFrame);
-      renderer.initTexture(map);
-    }
-  }
-}
-
-function loadDetail(key) {
-  if (detailModels.has(key)) {
-    const model = detailModels.get(key);
-    detailModels.delete(key);
-    detailModels.set(key, model);
-    return Promise.resolve(model);
-  }
-  if (modelRequests.has(key)) return modelRequests.get(key);
-  const task = SolarAssets.load(key).then(async parts => {
-    const owner=bodies.find(p=>planetKey(p)===key);
-    const model = SolarMaterials.model(key, parts, owner.low);
-    await prepareMaps(model,key);
-    detailModels.set(key,model);
-    // Keep at most three close-ups. Never evict the active model.
-    while (detailModels.size > 3) {
-      const oldest = [...detailModels.keys()].find(k => k !== key &&
-        (!zoomedPlanet || k !== planetKey(zoomedPlanet)) &&
-        (!departing || k !== planetKey(departing)));
-      SolarAssets.release(detailModels.get(oldest));
-      detailModels.delete(oldest);
-    }
-    return model;
-  }).finally(() => modelRequests.delete(key));
-  modelRequests.set(key, task);
-  return task;
-}
+function startDistance(w=innerWidth,h=innerHeight) { return Math.max(88,157*h/w); }
+function startElevation() { return .375; }
 
 function showModel(p, model) {
   if (p.model===model) return;
@@ -70,22 +28,21 @@ function present(p, amount, dt) {
 }
 
 // Keep the original side panels clear of the globe. Hiding a panel never moves the camera.
-function framing() {
-  const w=innerWidth,h=innerHeight;
+function framing(w=innerWidth,h=innerHeight) {
   const left=16+260+16, right=w-16-320-16;
   const size=Math.max(64,Math.min(right-left,h*.76,h-104));
   return {x:Math.min(w*.5,right-size*.5), y:h*.5, size};
 }
-function closeDistance(p) {
+function closeDistance(p,w=innerWidth,h=innerHeight) {
   const tanHalf = Math.tan(camera.fov * Math.PI / 360);
-  const {x, y, size} = framing();
-  const dGlobe = Math.hypot(p.r, p.r * innerHeight / tanHalf / size);
+  const {x, y, size} = framing(w,h);
+  const dGlobe = Math.hypot(p.r, p.r * h / tanHalf / size);
   if (p.en !== 'Saturn') return dGlobe;
-  const left = 16 + 260 + 16, right = innerWidth - 16 - 320 - 16;
+  const left = 16 + 260 + 16, right = w - 16 - 320 - 16;
   const halfW = Math.max(48, Math.min(x - left, right - x));
-  const halfH = Math.max(48, Math.min(y - 44, innerHeight - y - 44, innerHeight * .42));
-  const dW = 2.08 * innerHeight * .5 / tanHalf / halfW + .95;
-  const dH = 1.34 * innerHeight * .5 / tanHalf / halfH + .95;
+  const halfH = Math.max(48, Math.min(y - 44, h - y - 44, h * .42));
+  const dW = 2.08 * h * .5 / tanHalf / halfW + .95;
+  const dH = 1.34 * h * .5 / tanHalf / halfH + .95;
   return Math.max(dGlobe, p.r * Math.max(dW, dH));
 }
 function minCloseDistance(p) {
@@ -100,114 +57,8 @@ function beginFly(distance, x, y, duration) {
     toX:x, toY:y, portrait, target:distance };
   targetDist = distance;
   velX = velY = 0;
+  requestScene();
 }
-
-function overviewPose() {
-  return {x:rotX, y:rotY, dist:targetDist, archive:!panel.inert};
-}
-
-let syncingHash = false;
-function syncHash(key) {
-  const want = key ? '#' + key : '';
-  const current = location.hash === '#overview' ? '' : location.hash;
-  if (current === want) return;
-  const next = want || (location.pathname + location.search);
-  try {
-    history.pushState(null, '', next);
-  } catch {
-    syncingHash = true;
-    location.hash = key || 'overview';
-    setTimeout(() => { syncingHash = false; }, 0);
-  }
-}
-
-function zoomToPlanet(p, instant=false, origin=null, fromHistory=false) {
-  Instruments.dismiss();
-  if (zoomedPlanet === p) {
-    openPanelForZoom(p);
-    return;
-  }
-  const previous = zoomedPlanet || departing;
-  departing = null;
-  if (!previous && !home) home = origin || overviewPose();
-  if (previous && previous!==p) {
-    showModel(previous, previous.low);
-    present(previous,0,0);
-  }
-  zoomedPlanet = p;
-  document.body.classList.add('zoom');
-  const key = planetKey(p);
-  if (previous && previous!==p && portrait>isolateAt) {
-    // A direct change from the Sun to a small moon must not fly through the Sun.
-    p.mesh.getWorldPosition(focus);
-    camDist=closeDistance(p)*1.45;
-    portrait=1;
-  }
-  beginFly(closeDistance(p), p.en==='Saturn' ? .38 : .13, 0, instant ? 0 : previous ? .52 : 1.05);
-  const immediate=fly.duration===0;
-  openPanelForZoom(p);
-  selectNav(p);
-  if (!fromHistory) syncHash(key);
-  setNotice('');
-  loadDetail(key).then(model => {
-    if (zoomedPlanet !== p) return;
-    if (model!==p.model) model.userData.detail.value=immediate ? 1 : 0;
-    if (immediate) {
-      showModel(p,model);
-      present(p,portrait,0);
-    }
-    setNotice('');
-  }).catch(err => {
-    console.warn(err);
-    if (zoomedPlanet === p) setNotice('高清模型未能载入，正在显示全景模型');
-  });
-}
-
-function zoomFromWheel(p, origin, pointer) {
-  const from=targetDist;
-  zoomToPlanet(p,false,origin);
-  home.pointer=pointer;
-  if (!fly?.duration) return;
-  // Carry the map's existing inward movement into the flight to the Sun.
-  // Use a bounded initial slope so the interpolation can only approach its target.
-  const travel=Math.log(Math.max(1,camDist/fly.target));
-  fly.duration=Math.min(.98,.57+.15*travel);
-  if (p===SUN_DATA && travel>0) {
-    const speed=7*(camDist-from)/camDist;
-    fly.slope=THREE.MathUtils.clamp(speed*fly.duration/travel,0,1.8);
-  }
-}
-
-function switchZoomTarget(p) { zoomToPlanet(p); }
-
-function zoomOut(fromHistory=false) {
-  if (!zoomedPlanet) return;
-  departing = zoomedPlanet;
-  zoomedPlanet = null;
-  document.body.classList.remove('zoom');
-  Instruments.dismiss();
-  closeFeaturePanel();
-  featurePanel.inert=true;
-  selectNav(null);
-  if (!fromHistory) syncHash('');
-  setNotice('');
-  beginFly(home.dist, home.x, home.y, .92);
-}
-
-function applyHash() {
-  if (!ready || syncingHash) return;
-  const key = location.hash.slice(1);
-  const target = bodies.find(p => planetKey(p) === key);
-  if (target) {
-    if (zoomedPlanet !== target) zoomToPlanet(target, false, null, true);
-  } else if (zoomedPlanet) {
-    const keepArchive = !!home?.archive;
-    zoomOut(true);
-    if (!keepArchive) closePanel();
-  }
-}
-window.addEventListener('popstate', applyHash);
-window.addEventListener('hashchange', applyHash);
 
 function updateCamera(dt) {
   if (zoomedPlanet) zoomedPlanet.mesh.getWorldPosition(destination);
@@ -226,6 +77,7 @@ function updateCamera(dt) {
     rotY = THREE.MathUtils.lerp(fly.y,fly.toY,e);
     portrait = THREE.MathUtils.lerp(fly.portrait,zoomedPlanet ? 1 : 0,e);
     if (u>=1) {
+      fly.onLand?.();
       fly = null;
       if (!zoomedPlanet) {
         if (departing) {
@@ -239,9 +91,11 @@ function updateCamera(dt) {
   } else {
     focus.copy(destination);
     camDist += (targetDist-camDist)*(1-Math.exp(-7*dt));
+    if (Math.abs(targetDist-camDist)<1e-6) camDist=targetDist;
     if (!dragging) {
       velX *= Math.exp(-7*dt);
       velY *= Math.exp(-7*dt);
+      if (Math.abs(velX)+Math.abs(velY)<1e-6) velX=velY=0;
       rotX = THREE.MathUtils.clamp(rotX+velX*dt*60,-1.43,1.43);
       rotY += velY*dt*60;
     }

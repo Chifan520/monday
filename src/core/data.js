@@ -1,6 +1,26 @@
 // ── Planet & sun data (pure data — meshes are built in overview.js) ─────────
 // Distances, relative sizes and phases are chosen for readability in the overview.
 
+// Normalised UV ranges match the four annuli exported in scripts/build.py.
+const RING_BANDS=[[0,.31],[.31,.683],[.704,.934],[.94,.983]];
+
+// Display radii and rates in scene units. Negative angular motion is retrograde.
+const SATELLITE_ORBITS={
+  Earth:[{key:'moon',dist:3.92,rise:.23,r:.46,speed:.18,angle:.53}],
+  Mars:[
+    {key:'phobos',dist:2,r:.095,speed:.56,angle:3.54},
+    {key:'deimos',dist:2.8,r:.075,speed:.33,angle:5.50}
+  ],
+  Jupiter:[
+    {key:'io',dist:6.6,r:.25,speed:.33,angle:3.35},
+    {key:'europa',dist:8,r:.22,speed:.27,angle:5.72},
+    {key:'ganymede',dist:9.7,r:.33,speed:.20,angle:1.825},
+    {key:'callisto',dist:11.3,r:.28,speed:.16,angle:1.455}
+  ],
+  Saturn:[{key:'titan',dist:11.4,r:.33,speed:.14,angle:5.15}],
+  Neptune:[{key:'triton',dist:5.1,r:.24,speed:-.23,angle:3.68}]
+};
+
 const PLANETS = [
   { name: '水星', en: 'Mercury', r: 0.71, orbit: 12, phase: -2.8, speed: 1.607, tilt: 0.03, spin: 0.30,
     tagline: '太阳系最小、最内侧的行星，昼夜温差极为剧烈。',
@@ -125,7 +145,7 @@ const SUN_DATA = {
 };
 
 const MOON_DATA = {
-  name: '月球', en: 'Moon', r: 0.46, tilt: 6.7, spin: 0.32,
+  name: '月球', en: 'Moon', r: 0.46, tilt: 6.7,
   parentPlanetName: 'Earth',
   tagline: '地球唯一的天然卫星，潮汐锁定的荒芜世界。',
   desc: '月球是地球唯一的天然卫星，直径3,474km，距地球约38.4万km。由于潮汐锁定，月球始终以同一面朝向地球。月球没有大气层和液态水，表面温差极大，白昼可达127°C，夜晚降至-173°C。月球的引力是地球海洋潮汐的主要驱动力，同时也稳定了地球的自转轴倾斜。',

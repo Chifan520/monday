@@ -107,6 +107,9 @@ async function check(browser) {
       await page.waitForFunction(()=>panelBody.scrollTop>0);
       assert.ok(await page.evaluate(()=>!fly && !!zoomedPlanet));
       await page.evaluate(()=>{panelBody.style.maxHeight='';});
+      // The same pointer must also zoom in once the archive no longer scrolls.
+      await wheel(-120);
+      await page.waitForFunction(()=>targetDist<closeDistance(zoomedPlanet)-1);
       await page.mouse.move(720,450);
       await wheel(-120,4);
       await page.waitForFunction(()=>zoomedPlanet?.en==='Saturn' && targetDist<closeDistance(zoomedPlanet)-1 && Math.abs(camDist-targetDist)<.2);

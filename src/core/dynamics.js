@@ -92,7 +92,12 @@ const SolarDynamics = (() => {
           vec3 storm=surface(center+(q+.09*curl)*axes).rgb;
           storm=(storm-.48)*1.48+.48;
           storm*=vec3(1.08,.81,.71)+.22*filament+.12*curl.y;
+          // Sheared filaments wrap around the eye faster than its outer rim.
+          float arm=sin(3.*atan(q.y,q.x+.0001)+r*13.+time*.58+curl.y*2.4);
+          float rim=smoothstep(.31,.68,r)*(1.-smoothstep(.84,1.28,r));
+          storm+=vec3(.096,.072,.052)*arm*rim;
           belts=mix(belts,storm,1.-smoothstep(.56,1.21,r+.07*curl.x));
+          belts+=vec3(.055,.036,.017)*rim*arm;
         }
         return mix(belts+.13*cloudFlow.x*pole*edge,max(vec3(.0),(belts-.45)*1.24+.45),detail);
       #elif defined(VENUS)
@@ -134,8 +139,8 @@ const SolarDynamics = (() => {
             float lon=uv.x*6.2831853+time*.16;
             float hexR=colat*(1.+.088*cos(6.*lon));
             float cap=1.-smoothstep(.215,.265,hexR);
-            float outerJet=exp(-pow((hexR-.235)/.028,2.));
-            float innerJet=exp(-pow((hexR-.165)/.022,2.));
+            float outerJet=exp(-pow(abs(hexR-.235)/.028,2.));
+            float innerJet=exp(-pow(abs(hexR-.165)/.022,2.));
             float eye=1.-smoothstep(.02,.062,colat);
             vec3 polar=mix(tex,vec3(.43,.51,.55)*(.72+.35*tex.g),cap*(.52+.22*detail));
             polar=mix(polar,vec3(.68,.60,.45),outerJet*(.22+.36*detail));
@@ -169,7 +174,11 @@ const SolarDynamics = (() => {
       float plume=weather(p,vec2(.003*time,0.)).x+.16*swell;
       float density=mix(.39*smoothstep(-.09,.37,plume),.28*smoothstep(-.02,.49,fine),detail);
       float belt=1.-smoothstep(.035,.17,abs(p.y-.43-.06*swell));
-      return mix(tex,vec3(.98,.65,.35),belt*density);
+      // A local dust front grows, curls and settles instead of tinting all latitudes.
+      float gust=.5+.5*sin(p.x*12.56637+p.y*6.-time*.55);
+      float ridge=1.-smoothstep(.01,.11,abs(p.y-.53+.075*swell-.052*plume));
+      float storm=ridge*gust*gust*smoothstep(-.25,.34,plume+.46*fine);
+      return mix(tex,vec3(.98,.65,.35),min(.52,belt*density+.32*storm));
     }
   `;
 
@@ -269,11 +278,14 @@ const SolarDynamics = (() => {
             vec3 dir=position/radius;
             float phase=dot(dir,vec3(5.,13.,7.));
             float h=max(radius-.992,0.);
+            float cycle=.5+.5*sin(phase+time*.56);
+            float lift=cycle*cycle;
             float pulse=sin(phase+time*1.65);
-            vec3 v=position+h*(dir*(.22+.45*pulse)+cross(dir,vec3(.0,1.,.0))*.18*sin(time*2.+phase));
+            float shear=.18*sin(time*2.+phase)+.16*lift*sin(phase*2.+time*.41);
+            vec3 v=position+h*(dir*(.14+.34*pulse+.29*lift)+cross(dir,vec3(.0,1.,.0))*shear);
             float waves=sin(dot(dir,vec3(93.,95.,-32.))+time*2.5);
             v+=normal*mix(.009,spread,detail)*(.82+.26*waves)+dir*h*.043*waves;
-            heat=.50+.29*sin(h*59.-time*4.+phase)+.14*pulse+.06*waves;
+            heat=.40+.20*lift+.28*sin(h*59.-time*4.+phase)+.14*pulse+.06*waves;
             facing=abs(normalize(normalMatrix*normal).z);
             gl_Position=projectionMatrix*modelViewMatrix*vec4(v,1.);
           }`,
@@ -352,7 +364,7 @@ const SolarDynamics = (() => {
   // Radial intervals match the four annuli in modeling/solar-system/scripts/build.py.
   function ice(layers,high) {
     const random=randomStream(), positions=[];
-    const bands=[[.0,.31],[.31,.683],[.704,.934],[.94,.983]];
+    const bands=RING_BANDS;
     const count=high ? 9600 : 560;
     for(let i=0;i<count;i++) {
       const [a,b]=bands[i%4];

@@ -1,7 +1,8 @@
 // Keep the original two renderers and their .open transitions in sync with navigation.
 function openPanel(p) {
   Instruments.dismiss();
-  Instruments.inspect(p);
+  inspected=p;
+  requestScene();
   renderPanel(p, !!zoomedPlanet);
   panel.inert = false;
   panelBody.scrollTop = 0;
@@ -18,6 +19,8 @@ function openPanelForZoom(p) {
 }
 
 function closePanel() {
+  inspected=null;
+  requestScene();
   panel.classList.remove('open');
   panel.inert = true;
   document.getElementById('archive').setAttribute('aria-expanded', 'false');

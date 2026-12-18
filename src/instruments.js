@@ -3,7 +3,7 @@ const Instruments = (() => {
   const el=id=>document.getElementById(id);
   const menus={catalog:'bodies',settings:'options'};
   const fps=el('fps');
-  let labelsVisible=true, inspected, previousZoom, clear=false, painted=false;
+  let labelsVisible=true, previousZoom, clear=false, painted=false;
   let fpsCount=0, lastFpsTime;
 
   function dismiss() {
@@ -34,6 +34,7 @@ const Instruments = (() => {
     clear=on;
     document.body.classList.toggle('clear',on);
     orbitLines.visible=!on && el('orbits').getAttribute('aria-pressed')==='true';
+    requestScene();
     if (on) {
       const hint='单击画面或按 Esc 返回';
       setNotice(hint);
@@ -54,14 +55,20 @@ const Instruments = (() => {
     c.clearRect(0,0,w,h);
     const zoom=(startDistance()/camDist).toFixed(2)+'×';
     if (zoom!==previousZoom) el('magnification').textContent=previousZoom=zoom;
-    if (!labelsVisible || !panel.inert) return;
+    if (!labelsVisible || inspected) return;
     c.font='10px Courier New';
     for (const p of planetMeshes) {
-      p.mesh.getWorldPosition(pos);
-      pos.project(camera);
-      if (pos.z>1 || pos.z< -1) continue;
-      const x=(1+pos.x)*w/2, y=(1-pos.y)*h/2-p.r*14;
-      if (x>w-20) continue;
+      pos.copy(p.mesh.position).applyMatrix4(camera.matrixWorldInverse);
+      const depth=-pos.z;
+      if (depth<=p.r) continue;
+      // Keep the original spacing until the approaching disc reaches its
+      // label. Use the tangent to its top limb for the remaining clearance.
+      const radius=p.r*(p.en==='Saturn' ? 1.32 : 1); // Leave room for the rings and Titan.
+      const top=Math.tan(Math.atan2(pos.y,depth)+Math.asin(Math.min(1,radius/Math.hypot(depth,pos.y))));
+      const upper=(1-top*camera.projectionMatrix.elements[5])*h/2;
+      pos.applyMatrix4(camera.projectionMatrix);
+      const x=(1+pos.x)*w/2, y=Math.min((1-pos.y)*h/2-p.r*14,upper-7);
+      if (x>w-20 || x<0 || y<5 || y>h-5 || pos.y< -1) continue;
       c.beginPath();
       c.arc(x,y,2,0,TAU);
       c.fillStyle='rgba(140,180,255,0.4)';
@@ -72,12 +79,12 @@ const Instruments = (() => {
   }
 
   function update(now) {
-    if (lastFpsTime===undefined) lastFpsTime=now;
-    fpsCount++;
-    if (now-lastFpsTime>=1000) {
-      fps.textContent=Math.round(1000*fpsCount/(now-lastFpsTime));
+    if (paused && !fly && !cameraMoving()) {
+      fps.textContent='—';
+      lastFpsTime=undefined;
       fpsCount=0;
-      lastFpsTime=now;
+    } else {
+      updateFps(now);
     }
     if (zoomedPlanet || fly || clear) {
       if (painted) lctx.clearRect(0,0,innerWidth,innerHeight);
@@ -87,17 +94,27 @@ const Instruments = (() => {
     painted=true;
     starMap();
   }
+  function updateFps(now) {
+    if (lastFpsTime===undefined) lastFpsTime=now;
+    fpsCount++;
+    if (now-lastFpsTime>=1000) {
+      fps.textContent=Math.round(1000*fpsCount/(now-lastFpsTime));
+      fpsCount=0;
+      lastFpsTime=now;
+    }
+  }
 
   function bind() {
     for (const key of Object.keys(menus)) el(key).onclick=()=>toggleMenu(key);
     el('clear-view').onclick=()=>clearView(true);
-    el('archive').onclick=()=>panel.inert ? openPanel(zoomedPlanet) : closePanel();
+    el('archive').onclick=()=>inspected ? closePanel() : openPanel(zoomedPlanet);
     function toggle(id,fn) {
       const button=el(id);
       button.onclick=()=>{
         const active=button.getAttribute('aria-pressed')!=='true';
         button.setAttribute('aria-pressed',String(active));
         fn(active);
+        requestScene();
       };
     }
     toggle('names',on=>{labelsVisible=on;});
@@ -105,7 +122,7 @@ const Instruments = (() => {
     el('plus').onclick=()=>scrollDistance(-targetDist*.20);
     el('minus').onclick=()=>scrollDistance(targetDist*.25);
     function navigate(step) {
-      const from=zoomedPlanet || (!panel.inert && inspected) || SUN_DATA;
+      const from=zoomedPlanet || inspected || SUN_DATA;
       zoomToPlanet(bodies[(bodies.indexOf(from)+step+bodies.length)%bodies.length]);
     }
     window.addEventListener('keydown',e=>{
@@ -142,5 +159,5 @@ const Instruments = (() => {
       fullscreen.setAttribute('aria-label',fullscreen.title);
     });
   }
-  return {bind,update,dismiss,restore,inspect(p){ inspected=p; }};
+  return {bind,update,dismiss,restore};
 })();

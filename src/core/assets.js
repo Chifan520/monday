@@ -24,20 +24,45 @@ const SolarAssets = (() => {
     return entry.promise;
   }
 
-  function receive(key, data) {
+  // No dependency on the window or Three.js. The same decoder can run inside
+  // a short-lived Blob worker when loading a large portrait from file://.
+  function decode(data) {
+    if (Uint8Array.fromBase64) return Uint8Array.fromBase64(data).buffer;
+    const raw=atob(data);
+    const bytes=new Uint8Array(raw.length);
+    for (let i=0; i<raw.length; i++) bytes[i]=raw.charCodeAt(i);
+    return bytes.buffer;
+  }
+
+  async function unpack(key,data) {
+    if (key==='overview' || data.length<1024*1024 || !window.Worker) return decode(data);
+    let url, worker;
+    try {
+      const source=decode.toString()+
+        ' self.onmessage=e=>{const buffer=decode(e.data);self.postMessage(buffer,[buffer]);};';
+      url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
+      worker=new Worker(url);
+      return await new Promise((resolve,reject)=>{
+        worker.onmessage=e=>resolve(e.data);
+        worker.onerror=e=>{ e.preventDefault(); reject(e); };
+        worker.postMessage(data);
+      });
+    } catch {
+      // Some local-file policies disallow workers. Keep the offline path usable.
+      return decode(data);
+    } finally {
+      worker?.terminate();
+      if (url) URL.revokeObjectURL(url);
+    }
+  }
+
+  async function receive(key, data) {
     const entry = pending.get(key);
     if (!entry || entry.received) return;
     entry.received = true;
     try {
-      let bytes;
-      if (Uint8Array.fromBase64) {
-        bytes = Uint8Array.fromBase64(data);
-      } else {
-        const raw = atob(data);
-        bytes = new Uint8Array(raw.length);
-        for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-      }
-      loader.parse(bytes.buffer, '', gltf => {
+      const buffer=await unpack(key,data);
+      loader.parse(buffer, '', gltf => {
         const parts = {};
         gltf.scene.traverse(obj => { if (obj.isMesh) parts[obj.name] = obj; });
         if (!parts[key === 'overview' ? 'sun_low' : key]) {
