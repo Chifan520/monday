@@ -60,18 +60,33 @@ function minCloseDistance(p) {
 function beginFly(distance, x, y, duration) {
   const startY = rotY - Math.round((rotY - y) / TAU) * TAU;
   fly = { t:0, duration:matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : duration, start:focus.clone(), distance:camDist, x:rotX, y:startY,
-    toX:x, toY:y, portrait, target:distance };
+    toX:x, toY:y, portrait, target:distance,
+    fromMap:!!zoomedPlanet && portrait===0, lastStep:0, offset:0 };
   targetDist = distance;
   velX = velY = 0;
   requestScene();
+}
+
+// Keep a single long frame from skipping the start of the ease-in. Reuse
+// the preceding step once, then spread the difference over the rest of
+// the flight. The original clock still determines the arrival time.
+function flightProgress(f,dt) {
+  if (!f.duration) return 1;
+  const step=Math.min(dt,.05);
+  if (f.fromMap && !f.slope && !f.offset && f.t<.1 && f.lastStep>0 &&
+      step>Math.max(.028,2*f.lastStep) && step<f.duration) {
+    f.offset=step-f.lastStep;
+  }
+  f.t+=step;
+  f.lastStep=step;
+  return Math.min(1,(f.t-f.offset)/(f.duration-f.offset));
 }
 
 function updateCamera(dt) {
   if (zoomedPlanet) zoomedPlanet.mesh.getWorldPosition(destination);
   else destination.set(0,0,0);
   if (fly) {
-    fly.t += Math.min(dt,.05);
-    const u = fly.duration ? Math.min(1,fly.t/fly.duration) : 1;
+    const u=flightProgress(fly,dt);
     const e = u*u*(3-2*u)+(fly.slope || 0)*u*(1-u)*(1-u);
     // Interpolate apparent scale and position together. This avoids nearly
     // all of the growth of a small planet happening in the last few frames.

@@ -9,6 +9,23 @@
   --panel-height: calc(100vh - var(--panel-top) - 16px);
   top: var(--panel-top);
   max-height: var(--panel-height);
+  transition-property: transform;
+  will-change: transform;
+}
+
+/* Keep the original travel (-380/-340 to 16px), duration and easing.
+   Moving the composited panels avoids laying out both columns every frame. */
+#panel { right: 16px; transform: translateX(396px); }
+#feature-panel { left: 16px; transform: translateX(-356px); }
+#panel.open, #feature-panel.open { transform: none; }
+
+/* Pre-composite only the empty shells. Hide populated panels at the end of
+   the return slide so their images and text can leave the compositor. */
+#panel:not(.open):has(> #panel-body:not(:empty)),
+#feature-panel:not(.open):has(> #fp-body:not(:empty)) {
+  will-change: auto;
+  visibility: hidden;
+  transition-property: transform, visibility;
 }
 
 /* The longest archive needs 694px. Trim only vertical whitespace on shorter desktops. */

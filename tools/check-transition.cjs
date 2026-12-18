@@ -22,6 +22,30 @@ async function run(browser) {
   });
   assert.deepEqual(start,[98.125,.375,0,45,2240,1400]);
 
+  // Replay a missed frame without making the assertions depend on CPU speed.
+  const timing=await page.evaluate(()=>{
+    function run(steps,options={}) {
+      const flight={t:0,duration:1,fromMap:true,lastStep:0,offset:0,...options};
+      return steps.map(ms=>+flightProgress(flight,ms/1000).toFixed(6));
+    }
+    const early=[10,10,50];
+    return {
+      delayed:run([...early,...Array(93).fill(10)]),
+      steady:run([33,33,33,33]),
+      later:run([50,50,10,50]),
+      returning:run(early,{fromMap:false}),
+      rolling:run(early,{slope:.8}),
+      instant:run([0],{duration:0})
+    };
+  });
+  assert.ok(timing.delayed.every((u,i,a)=>u>(a[i-1] || 0) && u-(a[i-1] || 0)<.013));
+  assert.equal(timing.delayed.at(-1),1,'A slow start must not delay arrival');
+  assert.deepEqual(timing.steady,[.033,.066,.099,.132]);
+  assert.deepEqual(timing.later,[.05,.1,.11,.16]);
+  assert.deepEqual(timing.returning,[.01,.02,.07]);
+  assert.deepEqual(timing.rolling,timing.returning);
+  assert.deepEqual(timing.instant,[1]);
+
   for(const key of ['sun','earth','jupiter','saturn','sun']) {
     const runs=await page.evaluate(async key=>{
       const p=bodies.find(b=>planetKey(b)===key);

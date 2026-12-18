@@ -289,6 +289,16 @@ function bindInput() {
     if (Instruments.dismiss() || Instruments.restore()) { lastTap=null; return; }
     const p=getRayHit(e.clientX,e.clientY,true);
     if (lastTap && Math.hypot(lastTap.x-e.clientX,lastTap.y-e.clientY)<16) {
+      // At the right edge the first click has not built the archive yet.
+      // Replace the pending single click with one cancellable frame.
+      if (lastTap.archiveTimer && !panelBody.childElementCount) {
+        const tap=lastTap;
+        clearTimeout(tap.archiveTimer);
+        requestAnimationFrame(()=>{
+          if (lastTap===tap && !dragging && !zoomedPlanet) zoomToPlanet(tap.p);
+        });
+        return;
+      }
       if (p || lastTap.p) zoomToPlanet(lastTap.p || p);
       else zoomOut();
       lastTap=null;
@@ -298,10 +308,10 @@ function bindInput() {
         // A right-edge planet must still receive the second click as the archive slides in.
         if (e.clientX>=innerWidth-panel.offsetWidth-16) {
           const tap=lastTap;
-          setTimeout(()=>{
+          tap.archiveTimer=setTimeout(()=>{
             if (lastTap===tap && !dragging && !zoomedPlanet) openPanel(p);
           },doubleClickMs);
-        } else openPanel(p);
+        } else openPanel(p,{deferFirstPaint:true});
       } else if (p && zoomedPlanet && inspected!==p) openPanel(p);
       else if (!p && !zoomedPlanet) closePanel();
     }

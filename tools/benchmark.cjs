@@ -1,6 +1,6 @@
 // Compare a directory containing the previous solar-system.html to the current page.
 // New browser context per sample, fixed viewport and seed, no remote requests.
-const {chromium}=require('playwright');
+const {launch,metal,metalInfo}=require('./browser.cjs');
 const {pathToFileURL}=require('node:url');
 const path=require('node:path');
 const assert=require('node:assert/strict');
@@ -55,13 +55,14 @@ async function measure(browser,root,version,id){
   if(version==='after') await page.waitForFunction(()=>zoomedPlanet.model.userData.body.name==='earth');
   await page.evaluate(async()=>{for(let i=0;i<48;i++)await new Promise(requestAnimationFrame);});
   const earth=await sample();
+  if (metal) Object.assign(init,await metalInfo(page));
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify({version,id,count,...init,overview,earth}));
   await page.close();
 }
 
 (async()=>{
-  const browser=await chromium.launch({headless:true});
+  const browser=await launch();
   try {
     for(let i=0;i<runs;i++){
       const entries=before ? [[before,'before'],[after,'after']] : [[after,'after']];

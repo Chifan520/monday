@@ -78,7 +78,25 @@ async function run(browser) {
   assert.ok(await page.evaluate(()=>!zoomedPlanet && !fly && detailModels.size===0 && !modelRequests.size));
   assert.equal(await page.locator('.window:visible').count(),0);
   assert.ok(await page.evaluate(()=>panel.inert && !document.querySelector('.open')));
+  assert.ok(await page.evaluate(()=>{
+    const left=featurePanel.getBoundingClientRect(), right=panel.getBoundingClientRect();
+    return left.left===-340 && right.right===innerWidth+380 &&
+      [panel,featurePanel].every(el=>{
+        const style=getComputedStyle(el);
+        return style.transitionProperty==='transform' && style.transitionDuration==='0.42s' &&
+          style.willChange==='transform';
+      });
+  }),'Initial panel travel, duration and compositing hint');
   await shot(page,'landing');
+  assert.ok(await page.evaluate(async()=>{
+    const p=targetByKey.get('earth');
+    openPanel(p,{deferFirstPaint:true});
+    const selected=overviewPose().archive===p && !panelBody.childElementCount;
+    window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
+    await new Promise(requestAnimationFrame);
+    return selected && !inspected && panel.inert && !panelBody.childElementCount &&
+      !panel.classList.contains('open');
+  }),'A quick Escape must cancel the first archive paint without losing the initial selection');
   await page.locator('#settings').click();
   await page.locator('#play').click();
   assert.ok(await page.evaluate(()=>paused));
@@ -154,6 +172,21 @@ async function run(browser) {
   assert.ok(await page.evaluate(()=>panel.inert && featurePanel.classList.contains('open')));
   await page.locator('#archive').click();
   await checkPanels(page,'earth',true);
+  // Both the old and new contents overflow here. Replacing them alone
+  // must not leave the next target part-way down either column.
+  assert.ok(await page.evaluate(()=>{
+    for (const body of [fpBody,panelBody]) {
+      body.style.maxHeight='150px';
+      body.scrollTop=100;
+    }
+    return fpBody.scrollTop>0 && panelBody.scrollTop>0;
+  }));
+  await page.keyboard.press('3');
+  assert.ok(await page.evaluate(()=>{
+    const top=fpBody.scrollTop===0 && panelBody.scrollTop===0;
+    fpBody.style.maxHeight=panelBody.style.maxHeight='';
+    return top;
+  }),'Reopening a target resets both scrollers');
   await page.locator('.p-subtitle-link').click();
   await settled(page, 'moon');
   assert.ok(await page.evaluate(() => camera.position.distanceTo(MOON_DATA.mesh.position)>MOON_DATA.r));
@@ -199,6 +232,10 @@ async function run(browser) {
   await page.keyboard.press('Escape');
   await page.waitForFunction(()=>!fly && !zoomedPlanet && !departing);
   assert.ok(await page.evaluate(()=>bodies.every(p=>p.model===p.low && p.mesh.visible)));
+  await page.waitForFunction(()=>[panel,featurePanel].every(el=>{
+    const style=getComputedStyle(el);
+    return el.inert && style.visibility==='hidden' && style.willChange==='auto';
+  }));
   await page.keyboard.press('3');
   await settled(page,'earth');
   for (const [width,height] of [[1280,720],[1366,768],[1440,900],[1920,1080],[1024,768]]) {
@@ -242,6 +279,29 @@ async function run(browser) {
   await settled(page,'saturn');
   assert.equal(await page.evaluate(()=>location.hash),'#saturn');
   await page.close();
+
+  // Exercise the right-edge path before either column has ever opened.
+  const fresh=await open(browser,{viewport:{width:1440,height:900},reducedMotion:'reduce'});
+  await fresh.waitForFunction(()=>ready && paused && !nextFrame);
+  const edge=await fresh.evaluate(()=>{
+    const p=targetByKey.get('saturn').mesh.position.clone().project(camera);
+    let clicks=0;
+    canvas.addEventListener('pointerup',function interrupt(){
+      if (++clicks!==2) return;
+      canvas.removeEventListener('pointerup',interrupt);
+      window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
+    });
+    return [(1+p.x)*innerWidth/2,(1-p.y)*innerHeight/2];
+  });
+  assert.ok(edge[0]>=1440-320-16);
+  await fresh.mouse.dblclick(...edge,{delay:20});
+  assert.ok(await fresh.evaluate(async()=>{
+    await new Promise(requestAnimationFrame);
+    return !zoomedPlanet && !inspected && !panelBody.childElementCount && !fpBody.childElementCount;
+  }),'Escape cancels a pending right-edge double click');
+  await fresh.mouse.dblclick(...edge,{delay:20});
+  await settled(fresh,'saturn');
+  await fresh.close();
   assert.deepEqual(errors,[]);
   console.log('PASS: offline, overview landing, single-click details, dual close-up panels, full text and stats, clear view, 10 close-ups, cache, Earth/Moon, picking, drag, wheel, reset, keyboard, layers, desktop windows, no JS or WebGL errors.');
 }

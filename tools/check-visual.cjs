@@ -1,15 +1,16 @@
 // Render deterministic reference views with a real WebGL context. Never replace a baseline here.
-const { chromium } = require('playwright');
+const { launch,metal,metalInfo } = require('./browser.cjs');
 const { pathToFileURL } = require('node:url');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const root = path.resolve(__dirname,'..');
-const url = pathToFileURL(path.join(root,'solar-system.html')).href;
+const capture = process.argv.includes('--capture');
+const source = capture && process.argv[process.argv.indexOf('--capture')+1];
+const url = pathToFileURL(source || path.join(root,'solar-system.html')).href;
 const reference = path.join(root,'doc/design/reference');
 const output = fs.mkdtempSync(path.join(os.tmpdir(),'monday-visual-'));
-const capture = process.argv.includes('--capture');
 const cases = [
   ['overview',1440,900,''],
   ['sun',1440,900,'#sun'],
@@ -153,6 +154,7 @@ async function check(browser,[name,width,height,hash]) {
       return problems;
     },{near,details,name,key:hash.slice(1)||name});
     assert.deepEqual(issues,[],name+' '+issues.join('、'));
+    if (metal) await metalInfo(page);
     const image=await page.screenshot({path:path.join(output,name+'.png'),animations:'disabled'});
     assert.deepEqual(errors,[]);
     if (!capture) await compare(page,name,image);
@@ -161,7 +163,7 @@ async function check(browser,[name,width,height,hash]) {
 
 (async()=>{
   console.log('本次截图',output);
-  const browser=await chromium.launch({headless:true});
+  const browser=await launch();
   try { for(const item of cases) await check(browser,item); }
   finally { await browser.close(); }
   if (process.exitCode) console.error('画面超出容差，请复查上述目录中的截图和视觉约束。');
