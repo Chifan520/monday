@@ -4,7 +4,13 @@ monday 是一款可离线运行的三维太阳系互动星图，支持探索 25 
 
 [打开本地星图](solar-system.html)　[查看土星](solar-system.html#saturn)　[查看全景基准图](doc/design/reference/overview.png)
 
-![从太阳系全景拉近土星，观察光环和卫星，两侧展开图鉴与资料，再返回全景](doc/design/solar-to-saturn.gif)
+[![从太阳系全景拉近土星，观察光环和卫星，两侧展开图鉴与资料，再返回全景](doc/design/solar-to-saturn.gif)](doc/design/solar-to-saturn.gif)
+
+| 太阳 · 日面与日珥 | 地球 · 昼夜交界与月球 |
+| :---: | :---: |
+| [![镜头绕太阳旋转并推近，展示日面纹理和边缘升起的日珥](doc/design/preview/sun.gif)](doc/design/sun-closeup.gif) | [![镜头绕地球旋转并推近，展示云层、城市夜光和掠过地球边缘的月球](doc/design/preview/earth.gif)](doc/design/earth-closeup.gif) |
+
+点击动图查看 1440 × 900 原图。动图由 [@Chifan520](https://github.com/Chifan520) 制作，贴图改编自 [Solar System Scope / INOVE](https://www.solarsystemscope.com/textures/)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。
 
 ## 使用
 
