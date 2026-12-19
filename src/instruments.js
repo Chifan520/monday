@@ -3,7 +3,7 @@ const Instruments = (() => {
   const el=id=>document.getElementById(id);
   const menus={catalog:'bodies',settings:'options'};
   const fps=el('fps');
-  let labelsVisible=true, previousZoom, clear=false, painted=false;
+  let previousZoom, clear=false;
   let fpsCount=0, lastFpsTime;
 
   function dismiss() {
@@ -51,35 +51,6 @@ const Instruments = (() => {
     return true;
   }
 
-  const pos=new THREE.Vector3();
-  function starMap() {
-    const c=lctx, w=innerWidth, h=innerHeight;
-    c.clearRect(0,0,w,h);
-    const zoom=(startDistance()/camDist).toFixed(2)+'×';
-    if (zoom!==previousZoom) el('magnification').textContent=previousZoom=zoom;
-    if (!labelsVisible || inspected) return;
-    c.font='10px Courier New';
-    for (const p of planetMeshes) {
-      pos.copy(p.mesh.position).applyMatrix4(camera.matrixWorldInverse);
-      const depth=-pos.z;
-      if (depth<=p.r) continue;
-      // Keep the original spacing until the approaching disc reaches its
-      // label. Use the tangent to its top limb for the remaining clearance.
-      const radius=p.r*(p.en==='Saturn' ? 1.32 : 1); // Leave room for the rings and Titan.
-      const top=Math.tan(Math.atan2(pos.y,depth)+Math.asin(Math.min(1,radius/Math.hypot(depth,pos.y))));
-      const upper=(1-top*camera.projectionMatrix.elements[5])*h/2;
-      pos.applyMatrix4(camera.projectionMatrix);
-      const x=(1+pos.x)*w/2, y=Math.min((1-pos.y)*h/2-p.r*14,upper-7);
-      if (x>w-20 || x<0 || y<5 || y>h-5 || pos.y< -1) continue;
-      c.beginPath();
-      c.arc(x,y,2,0,TAU);
-      c.fillStyle='rgba(140,180,255,0.4)';
-      c.fill();
-      c.fillStyle='rgba(140,180,255,0.35)';
-      c.fillText(p.name,x+6,y+4);
-    }
-  }
-
   function update(now) {
     if (paused && !fly && !cameraMoving()) {
       fps.textContent='—';
@@ -88,13 +59,9 @@ const Instruments = (() => {
     } else {
       updateFps(now);
     }
-    if (zoomedPlanet || fly || clear) {
-      if (painted) lctx.clearRect(0,0,innerWidth,innerHeight);
-      painted=false;
-      return;
-    }
-    painted=true;
-    starMap();
+    if (zoomedPlanet || fly || clear) return;
+    const zoom=(startDistance()/camDist).toFixed(2)+'×';
+    if (zoom!==previousZoom) el('magnification').textContent=previousZoom=zoom;
   }
   function updateFps(now) {
     if (lastFpsTime===undefined) lastFpsTime=now;
@@ -110,17 +77,12 @@ const Instruments = (() => {
     for (const key of Object.keys(menus)) el(key).onclick=()=>toggleMenu(key);
     el('clear-view').onclick=()=>clearView(true);
     el('archive').onclick=()=>inspected ? closePanel() : openPanel(zoomedPlanet);
-    function toggle(id,fn) {
-      const button=el(id);
-      button.onclick=()=>{
-        const active=button.getAttribute('aria-pressed')!=='true';
-        button.setAttribute('aria-pressed',String(active));
-        fn(active);
-        requestScene();
-      };
-    }
-    toggle('names',on=>{labelsVisible=on;});
-    toggle('orbits',on=>{orbitLines.visible=on;});
+    const orbits=el('orbits');
+    orbits.onclick=()=>{
+      orbitLines.visible=orbits.getAttribute('aria-pressed')!=='true';
+      orbits.setAttribute('aria-pressed',String(orbitLines.visible));
+      requestScene();
+    };
     el('plus').onclick=()=>scrollDistance(-targetDist*.20);
     el('minus').onclick=()=>scrollDistance(targetDist*.25);
     function navigate(step) {

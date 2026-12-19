@@ -2,8 +2,6 @@
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(45,innerWidth/innerHeight,.04,3000);
 let renderer,canvas;
-const labelCanvas = document.getElementById('labels');
-const lctx = labelCanvas.getContext('2d');
 const panel = document.getElementById('panel');
 const panelBody = document.getElementById('panel-body');
 const notice = document.getElementById('notice');

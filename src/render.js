@@ -64,9 +64,6 @@ function resizeAll() {
   renderer.setSize(innerWidth,innerHeight);
   travelScale=0;
   updateResolution(0);
-  labelCanvas.width=Math.round(innerWidth*scale);
-  labelCanvas.height=Math.round(innerHeight*scale);
-  lctx.setTransform(scale,0,0,scale,0,0);
   requestScene();
 }
 

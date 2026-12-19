@@ -5,8 +5,8 @@ const {pathToFileURL} = require('node:url');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 
-// Executed in the page. Change only the shared shader time, so orbital motion,
-// axial spin and moving labels cannot produce a false positive.
+// Change only the shared shader time so orbital motion and axial spin cannot
+// produce a false positive.
 function measureMotion() {
   const gl=renderer.getContext(), w=gl.drawingBufferWidth, h=gl.drawingBufferHeight;
   const targets=zoomedPlanet ? [zoomedPlanet] : bodies;

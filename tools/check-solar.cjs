@@ -77,6 +77,8 @@ async function run(browser) {
   const page = await open(browser, {viewport:{width:1440,height:900}});
   assert.ok(await page.evaluate(()=>!zoomedPlanet && !fly && detailModels.size===0 && !modelRequests.size));
   assert.equal(await page.locator('.window:visible').count(),0);
+  // A permanent name layer is invisible to hover-only text comparisons.
+  assert.deepEqual(await page.locator('body > canvas').evaluateAll(list=>list.map(c=>c.id)),['space']);
   assert.ok(await page.evaluate(()=>panel.inert && !document.querySelector('.open')));
   assert.ok(await page.evaluate(()=>{
     const left=featurePanel.getBoundingClientRect(), right=panel.getBoundingClientRect();
@@ -114,18 +116,20 @@ async function run(browser) {
     };
     return byEn('Jupiter').spin>byEn('Earth').spin && frontDx(byEn('Venus'))<0 && frontDx(byEn('Earth'))>0;
   }));
-  for (const id of ['orbits','names']) {
-    const control=page.locator('#'+id);
-    await control.click();
-    assert.equal(await control.getAttribute('aria-pressed'),'false');
-    if (id==='orbits') assert.ok(await page.evaluate(()=>!orbitLines.visible));
-    else await page.waitForFunction(()=>!lctx.getImageData(0,0,labelCanvas.width,labelCanvas.height).data.some(n=>n));
-    await control.click();
-  }
+  assert.equal(await page.getByRole('button',{name:'天体名称'}).count(),0);
+  const orbits=page.locator('#orbits');
+  await orbits.click();
+  assert.equal(await orbits.getAttribute('aria-pressed'),'false');
+  assert.ok(await page.evaluate(()=>!orbitLines.visible));
+  await orbits.click();
+  assert.equal(await orbits.getAttribute('aria-pressed'),'true');
+  assert.ok(await page.evaluate(()=>orbitLines.visible));
   await page.locator('#plus').click();
-  await page.waitForFunction(()=>camDist<startDistance()-.3);
+  await page.waitForFunction(()=>Math.abs(camDist-startDistance()*.8)<.1);
+  assert.equal(await page.locator('#magnification').textContent(),'1.25×');
   await page.locator('#minus').click();
   await page.waitForFunction(()=>Math.abs(camDist-startDistance())<.1);
+  assert.equal(await page.locator('#magnification').textContent(),'1.00×');
   await page.locator('#clear-view').click();
   assert.ok(await page.evaluate(()=>!orbitLines.visible));
   await page.keyboard.press('Escape');
