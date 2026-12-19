@@ -14,7 +14,7 @@ function renderPanel(p) {
   const links=p.parentPlanet ? [p.parentPlanet] : (p.moons || []);
   const multi=links.length>1;
   const related=links.map(t=>
-    `<span class="p-subtitle-link" data-target="${planetKey(t)}" title="${t.name} ${t.en}">${t.name}${multi ? '' : ' '+t.en.toUpperCase()}</span>`
+    `<span class="p-subtitle-link" data-target="${planetKey(t)}" aria-label="${t.name} ${t.en}">${t.name}${multi ? '' : ' '+t.en.toUpperCase()}</span>`
   ).join('');
   panelBody.innerHTML = `
     <div class="p-header">

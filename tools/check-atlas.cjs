@@ -60,6 +60,10 @@ function archiveChecks(keys) {
       panelBody.querySelector('.p-tagline').textContent===p.tagline &&
       panelBody.textContent.includes(p.desc) && panelBody.textContent.includes(p.geology),key+' text');
     expect(!!panelBody.querySelector('.p-simulation')===!!p.comet,key+' demo note');
+    for (const link of panelBody.querySelectorAll('.p-subtitle-link')) {
+      const target=targetByKey.get(link.dataset.target);
+      expect(!link.title && link.getAttribute('aria-label')===target.name+' '+target.en,key+' related body label');
+    }
     expect(fpBody.children.length===(key==='sun' ? 4 : 3),key+' features');
     for (const [i,entry] of [...fpBody.children].entries()) {
       const art=entry.querySelector('canvas'), box=art.getBoundingClientRect();
@@ -150,6 +154,8 @@ async function inspect(browser) {
   const nav=page.locator('#bodies');
   await page.locator('#catalog').click();
   assert.deepEqual(await nav.locator('button').evaluateAll(list=>list.map(b=>b.dataset.key).sort()),[...all].sort());
+  assert.ok(await nav.locator('button').evaluateAll(list=>list.every(b=>
+    !b.title && b.getAttribute('aria-label')==='查看'+b.textContent+'近景')));
   assert.deepEqual(await nav.locator('[aria-keyshortcuts]').evaluateAll(list=>list.map(b=>
     [Number(b.getAttribute('aria-keyshortcuts')),b.dataset.key]).sort()),all.slice(0,10).map((key,i)=>[i,key]));
   assert.ok(await nav.evaluate(el=>el.scrollHeight===el.clientHeight && el.scrollWidth===el.clientWidth));
@@ -247,11 +253,35 @@ async function point(page,key,dx=0) {
   },[key,dx]);
 }
 
+async function hover(page,key,dx=0) {
+  const position=await point(page,key,dx);
+  const text=await page.locator('body').innerText();
+  await page.mouse.move(...position);
+  assert.equal(await page.evaluate(()=>getComputedStyle(canvas).cursor),'pointer',key);
+  assert.equal(await page.locator('body').innerText(),text,key+' hover changed visible text');
+  assert.equal(await page.locator('#space[title], [role=tooltip]').count(),0,key);
+  return position;
+}
+
 async function interactions(browser) {
   const {page,loads}=await start(browser);
   const link=key=>page.locator('[data-target="'+key+'"]');
   const pose=()=>page.evaluate(()=>[rotX,rotY,camDist]);
   const map=await pose();
+  // Pull back and rotate to expose all three nuclei and the moons hidden at startup.
+  await page.evaluate(()=>{
+    rotX=-.4;rotY=2.4;
+    camDist=targetDist=190;
+    requestScene();
+  });
+  await settled(page,null);
+  for (const key of all) await hover(page,key);
+  assert.ok(await page.evaluate(()=>!inspected && !zoomedPlanet));
+  await page.evaluate(()=>resetView());
+  await settled(page,null);
+  assert.deepEqual(await pose(),map);
+  console.log('PASS: all 25 targets show a pointer without a tooltip or selection.');
+
   // A tiny nucleus is selectable within 10 CSS pixels. The tail, empty sky
   // and a moon hidden behind the body must not trigger a satellite visit.
   assert.ok(await page.evaluate(()=>{
@@ -267,9 +297,7 @@ async function interactions(browser) {
     return edge===phobos.parentPlanet && pick(c.head.position)===c.target && pick(outside)!==c.target &&
       pick(io.anchor.position)===io.parentPlanet;
   }));
-  const [x,y]=await point(page,'halley',6);
-  await page.mouse.move(x,y);
-  assert.equal(await page.locator('#hint').innerText(),'哈雷彗星 · 1P/Halley');
+  const [x,y]=await hover(page,'halley',6);
   await page.mouse.click(x,y);
   await page.waitForFunction(()=>panel.getBoundingClientRect().right===innerWidth-16);
   assert.ok(await page.evaluate(()=>inspected===targetByKey.get('halley') && !zoomedPlanet && featurePanel.inert));
@@ -290,7 +318,7 @@ async function interactions(browser) {
 
   await page.keyboard.press('5');
   await settled(page,'jupiter');
-  const child=await point(page,'io');
+  const child=await hover(page,'io');
   await page.mouse.click(...child);
   assert.ok(await page.evaluate(()=>inspected.key==='io' && inspected.parentPlanet===zoomedPlanet &&
     fpBody.querySelector('.fp-feature-title').textContent===PLANET_DEFS.jupiter.features[0].title));

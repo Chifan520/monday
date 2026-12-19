@@ -5,7 +5,6 @@ let lastTap = null, gesture = null;
 function cancelInput() {
   gesture=null;
   lastTap=null;
-  hideHint();
 }
 
 // Resize the stored map zoom relative to the new viewport, never its angles.
@@ -50,11 +49,10 @@ function buildNavigation() {
     for (const p of members) {
       const btn=document.createElement('button');
       btn.dataset.key=planetKey(p);
-      btn.title='查看'+p.name+'近景';
+      btn.setAttribute('aria-label','查看'+p.name+'近景');
       btn.setAttribute('aria-pressed','false');
       const index=bodies.indexOf(p);
       if (index>=0) btn.setAttribute('aria-keyshortcuts',String(index));
-      btn.setAttribute('aria-label',btn.title);
       btn.textContent=p.name;
       btn.onclick=()=>zoomToPlanet(p);
       row.append(btn);

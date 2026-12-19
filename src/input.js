@@ -85,33 +85,6 @@ function getRayHit(x,y,includeRings=false) {
   return best;
 }
 
-const objectHint=document.getElementById('hint');
-let hintTimer=0, hinted=null, hintWidth=0;
-function hideHint() {
-  if (!hinted) return;
-  clearTimeout(hintTimer);
-  hinted=null;
-  objectHint.style.display='none';
-}
-function showHint(p,x,y) {
-  if ((!p?.parentPlanet && !p?.comet) || document.body.classList.contains('clear')) {
-    hideHint();
-    return;
-  }
-  // Read layout once on entry, not on every move over the same moon.
-  if (hinted!==p) {
-    hinted=p;
-    objectHint.textContent=p.name+' · '+p.en;
-    objectHint.style.display='block';
-    hintWidth=objectHint.offsetWidth;
-  }
-  const right=innerWidth-(inspected ? 343 : 6);
-  objectHint.style.left=Math.max(6,x+hintWidth+16<right ? x+14 : x-14-hintWidth)+'px';
-  objectHint.style.top=(y>52 ? y-39 : y+15)+'px';
-  clearTimeout(hintTimer);
-  hintTimer=setTimeout(hideHint,1600);
-}
-
 function scrollDistance(d) {
   lastTap=null;
   if (!zoomedPlanet && !fly) {
@@ -242,9 +215,7 @@ function bindInput() {
     return Math.hypot(a.x-b.x,a.y-b.y);
   };
   bindWheelZoom();
-  canvas.addEventListener('pointerleave',hideHint);
   canvas.addEventListener('pointerdown',e=>{
-    hideHint();
     if (e.button!==0 || !ready) return;
     // The second press starts the double click. Its release can be delayed by
     // a held button or a busy rendering frame on a software WebGL backend.
@@ -259,9 +230,7 @@ function bindInput() {
     const pointer=pointers.get(e.pointerId);
     if (!pointer) {
       if (!ready || fly || zoomedPlanet?.anchor) return;
-      const hover=getRayHit(e.clientX,e.clientY,true);
-      showHint(hover,e.clientX,e.clientY);
-      canvas.style.cursor=hover?'pointer':'grab';
+      canvas.style.cursor=getRayHit(e.clientX,e.clientY,true)?'pointer':'grab';
       return;
     }
     const dist=pointers.size===2 ? pinch() : 0;

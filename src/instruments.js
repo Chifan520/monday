@@ -34,7 +34,6 @@ const Instruments = (() => {
   function clearView(on) {
     dismiss();
     clear=on;
-    hideHint();
     document.body.classList.toggle('clear',on);
     orbitLines.visible=!on && el('orbits').getAttribute('aria-pressed')==='true';
     requestScene();
