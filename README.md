@@ -1,12 +1,14 @@
-# monday · 太阳系导航
+# monday · 三维太阳系交互式星图
 
-[打开太阳系导航](solar-system.html)　[查看土星](solar-system.html#saturn)　[查看全景基准图](doc/design/reference/overview.png)
+monday 是一款可离线运行的三维太阳系互动星图，支持探索 25 个天体。采用 Blender 与 Python 建模，基于 Three.js、WebGL 和 GLSL 着色器，实时模拟天体运动与光影变化。秉持「让天体成为主角」的设计理念，通过深空留白、极简仪器化界面与平滑的镜头切换，打造从太阳系全景到天体细节的沉浸式探索体验。
 
-monday 是一套面向 PC 的离线太阳系互动星图。Blender 负责天体建模和贴图，Three.js r128 负责光照、相机和轨道运动。双击 `solar-system.html` 即可在支持 WebGL 的浏览器里观测 25 个天体，包括太阳、八颗行星、13 颗卫星和 3 颗彗星。浏览网页无需运行 Blender、MCP、Node 或后端服务。
+[打开本地星图](solar-system.html)　[查看土星](solar-system.html#saturn)　[查看全景基准图](doc/design/reference/overview.png)
 
-![PC 默认全景](doc/design/reference/overview.png)
+![从太阳系全景拉近土星，观察光环和卫星，两侧展开图鉴与资料，再返回全景](doc/design/solar-to-saturn.gif)
 
 ## 使用
+
+在 PC 上双击 `solar-system.html`，即可用支持 WebGL 的浏览器观测太阳、八颗行星、13 颗卫星和 3 颗彗星。无需运行 Blender、MCP、Node 或后端服务。
 
 - 打开页面即是太阳系全景。拖动旋转，滚轮缩放。页面只维护一套 PC 桌面布局。
 - 鼠标对准天体或土星环的实体环带，向前滚动进入近景。继续前滚可拉近细看地表、云带或土星本体。反向滚动先退回默认近景，再滚返回原来的全景构图，途中也能折返。在空白处滚动先缩放全景，持续拉近会进入太阳近景。面板滑到原指针下时，如果正文已全部显示，可以原地继续拉近或返回。长文优先在栏内滚动。
