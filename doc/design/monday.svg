@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 658 174" width="658" height="174" role="img" aria-labelledby="name">
+  <title id="name">monday</title>
+  <desc>小写字母 o 是一颗带金色光环的行星。</desc>
+  <style>
+    @media (prefers-color-scheme: dark) { .ink { stroke: #e3eef8 } }
+  </style>
+  <defs>
+    <linearGradient id="sunlight" x1="0" y1="0" x2=".24" y2="1">
+      <stop stop-color="#ffbf4a"/>
+      <stop offset="1" stop-color="#ee7626"/>
+    </linearGradient>
+    <mask id="crossing" maskUnits="userSpaceOnUse" x="-60" y="-60" width="120" height="120">
+      <rect x="-60" y="-60" width="120" height="120" fill="white"/>
+      <path d="M-64 0C-64 20 64 20 64 0" stroke="black" stroke-width="15" fill="none"/>
+    </mask>
+  </defs>
+  <g class="ink" fill="none" stroke="#17324c" stroke-width="20">
+    <path d="M16 122V73C16 54 28 43 44 43S72 54 72 73V122M72 73C72 54 84 43 100 43S128 54 128 73V122"/>
+    <path d="M281 122V76C281 56 293 43 312 43S343 56 343 76V122"/>
+    <circle cx="411" cy="78" r="35"/>
+    <path d="M446 5V78"/>
+    <circle cx="514" cy="78" r="35"/>
+    <path d="M549 78V122"/>
+    <path d="M582 34V76C582 96 594 109 613 109S644 96 644 76M644 34V112C644 140 626 156 600 156H585"/>
+  </g>
+  <g transform="translate(205 78) rotate(-25)">
+    <circle r="35" stroke="url(#sunlight)" stroke-width="20" fill="none" mask="url(#crossing)"/>
+    <path fill="#ef8627" d="M-46-11C-59-9-67-5-67 0C-67 26 67 26 67 0C67-5 59-9 46-11C55-8 60-5 60-2C60 14-60 14-60-2C-60-5-55-8-46-11Z"/>
+  </g>
+  <path fill="#ffad37" d="M249 0C251 14 254 17 267 19C254 21 251 24 249 38C247 24 244 21 231 19C244 17 247 14 249 0Z"/>
+</svg>
