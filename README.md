@@ -8,7 +8,9 @@
 
 monday 是一款可离线运行的三维太阳系互动星图，收录 **25 个天体和 76 条图鉴**。项目用 Blender 和 Python 建模，借助 Three.js、WebGL 和 GLSL 着色器实时呈现天体运动与光影，按需加载高清模型。设计以「让天体成为主角」为核心，保留深空留白与极简仪器界面，让镜头在全景与近景间平滑切换。
 
-[在家开始观测](#使用)　[浏览天体图鉴](doc/content/catalogue.md)　[查看太阳系全景](doc/design/reference/overview.png)　[了解设计与实现](#设计与实现)
+**[下载离线版（ZIP，约 44.5 MB）][offline]**　[使用说明](#使用)　[浏览天体图鉴](doc/content/catalogue.md)　[查看太阳系全景](doc/design/reference/overview.png)　[了解设计与实现](#设计与实现)
+
+[offline]: https://github.com/Chifan520/monday/releases/latest/download/monday-offline.zip
 
 [![从太阳系全景拉近土星，观察光环和卫星，两侧展开图鉴与资料，再返回全景](doc/design/solar-to-saturn.gif)](doc/design/solar-to-saturn.gif)
 
@@ -23,9 +25,11 @@ monday 是一款可离线运行的三维太阳系互动星图，收录 **25 个�
 
 ## 使用
 
-1. 在 GitHub 仓库首页选择 **Code → Download ZIP**，下载后完整解压，保留文件夹结构。
-2. 在电脑上双击解压目录里的 [solar-system.html](solar-system.html)，用支持 WebGL 的浏览器打开即可离线观测。
+1. [下载 `monday-offline.zip`][offline]，将压缩包完整解压。
+2. 打开 `monday` 文件夹，双击 `solar-system.html`，用支持 WebGL 的桌面浏览器离线观测。
 3. 拖动旋转，滚轮拉近。单击天体查资料，双击进入近景看图鉴，双击空白处返回全景。按空格键暂停，按 `H` 隐藏界面。
+
+离线版包含全部 25 个天体的高清模型和 76 条图鉴。可在[发布页](https://github.com/Chifan520/monday/releases/latest)查看版本说明。需要 Blender 工程和原始贴图时，在仓库首页选择 **Code → Download ZIP** 下载完整源码。
 
 <details>
 <summary>完整操作说明与键盘快捷键</summary>
