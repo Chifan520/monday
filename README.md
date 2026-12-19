@@ -101,7 +101,3 @@ monday 是一款可离线运行的三维太阳系互动星图，收录 **25 个�
 ## 来源与许可
 
 太阳、八颗行星、月球、星空、云层和环系的原始贴图来自 [Solar System Scope / INOVE](https://www.solarsystemscope.com/textures/)，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。贴图经过缩放、球面映射、通道转换和展示调色。其余 12 颗卫星和 3 颗彗星的地貌与贴图由本项目生成，用于示意。Three.js r128 和同版本 GLTFLoader 采用 [MIT 许可](libs/THREE-LICENSE.txt)。界面使用本机系统字体。
-
-## 独立实验
-
-仓库也保留了两个独立的六层神经网络演示。[3D 演示](neural-network-3d.html) 通过 CDN 加载 Three.js，[2D 演示](neural-network-viz.html) 使用 Canvas 2D。
